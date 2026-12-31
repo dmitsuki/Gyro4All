@@ -395,7 +395,7 @@ bool publish(ImDrawData* data) {
             out.elem_count = cmd.ElemCount;
             out.idx_offset = idx_out + cmd.IdxOffset;
             out.vtx_offset = vtx_out + cmd.VtxOffset;
-            out.tex_id = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(cmd.GetTexID()));
+            out.tex_id = static_cast<uint32_t>(cmd.GetTexID());
         }
         vtx_out += lv;
         idx_out += li;

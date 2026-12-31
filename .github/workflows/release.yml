@@ -48,9 +48,10 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: gyro4all-release-linux
-          path: dist
+          path: dist-linux
       - name: Create draft release
         run: |
+          mv -f dist-linux/* dist/
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "::error::a release v$VERSION (maybe a draft) already exists"; exit 1
           fi

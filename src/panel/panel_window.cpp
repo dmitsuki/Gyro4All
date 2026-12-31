@@ -658,7 +658,7 @@ void submit(ImDrawData* data) {
                 if (cmd.UserCallback || cmd.ElemCount == 0) continue;
                 g_pending.cmds.push_back({{cmd.ClipRect.x, cmd.ClipRect.y, cmd.ClipRect.z, cmd.ClipRect.w},
                                           cmd.ElemCount, idx_base + cmd.IdxOffset, vtx_base + cmd.VtxOffset,
-                                          static_cast<uint32_t>(reinterpret_cast<uintptr_t>(cmd.GetTexID()))});
+                                          static_cast<uint32_t>(cmd.GetTexID())});
             }
             vtx_base += uint32_t(list->VtxBuffer.Size);
             idx_base += uint32_t(list->IdxBuffer.Size);

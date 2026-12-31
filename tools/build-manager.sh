@@ -18,5 +18,5 @@ if [ "$(uname -s)" = "Linux" ]; then
 else
     dotnet test "$(cygpath -w "$ROOT/tests/manager/ManagerTests.csproj")" --nologo -v quiet
     rm -rf "$ROOT/build/manager/publish"
-    dotnet publish "$(cygpath -w "$ROOT/src/manager/Gyro4AllManager.csproj")" -c Release -o "$(cygpath -w "$ROOT/build/manager/publish")" --nologo -v quiet
+    dotnet publish "$(cygpath -w "$ROOT/src/manager/Gyro4AllManager.csproj")" -c Release -r win-x64 -o "$(cygpath -w "$ROOT/build/manager/publish")" --nologo -v quiet
 fi
