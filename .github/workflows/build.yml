@@ -81,7 +81,7 @@ jobs:
       - name: Install Vulkan layer build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y vulkan-headers glslang-tools ninja-build cmake g++
+          sudo apt-get install -y libvulkan-dev glslang-tools ninja-build cmake g++
 
       - name: Build Vulkan overlay layer
         run: bash tools/build-vk-layer.sh
