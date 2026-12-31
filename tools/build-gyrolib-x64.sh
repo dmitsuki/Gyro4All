@@ -14,12 +14,26 @@ B="$ROOT/build/gyrolib-x64"
 if [ -f "$GYROLIB_SDK/bin/gyrolib.dll" ] && [ -z "${REBUILD:-}" ]; then echo "have $GYROLIB_NAME x64 SDK"; exit 0; fi
 
 fetch_gyrolib_src
-gyrolib_powershell
-rm -rf "$B"
-"$CMAKE" -S "$GYROLIB_SRC" -B "$B" -A x64 "-DGL_POWERSHELL=$(cygpath -m "$GL_PWSH")" -DGL_SINGLE_DLL=ON -DGL_BUILD_SDL=ON \
-    -DGL_BUILD_PANEL=ON -DGL_BUILD_OVERLAY=ON -DGL_BUILD_EXAMPLES=OFF \
-    "-DCMAKE_INSTALL_PREFIX=$(cygpath -m "$GYROLIB_SDK")" >/dev/null
-"$CMAKE" --build "$B" --config Release --parallel 6 >/dev/null
-[ "${SKIP_TESTS:-}" ] || ctest --test-dir "$B" -C Release --output-on-failure -E "$GL_SKIP_TESTS"
-"$CMAKE" --install "$B" --config Release >/dev/null
+if [ "$(uname -s)" = "Linux" ]; then
+    TOOLCHAIN="$ROOT/tools/cmake/clang-cl-xwin.cmake"
+    [ -f "$ROOT/third_party/xwin/crt/include/stddef.h" ] || bash "$ROOT/tools/setup-xwin.sh"
+    rm -rf "$B"
+    "$CMAKE" -S "$GYROLIB_SRC" -B "$B" -G Ninja \
+        "-DCMAKE_TOOLCHAIN_FILE=$TOOLCHAIN" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DGL_BUILD_TESTS=OFF -DGL_SINGLE_DLL=ON -DGL_BUILD_SDL=ON \
+        -DGL_BUILD_PANEL=ON -DGL_BUILD_OVERLAY=ON -DGL_BUILD_EXAMPLES=OFF \
+        "-DCMAKE_INSTALL_PREFIX=$GYROLIB_SDK"
+    "$CMAKE" --build "$B" --parallel 6
+    "$CMAKE" --install "$B"
+else
+    gyrolib_powershell
+    rm -rf "$B"
+    "$CMAKE" -S "$GYROLIB_SRC" -B "$B" -A x64 "-DGL_POWERSHELL=$(cygpath -m "$GL_PWSH")" -DGL_SINGLE_DLL=ON -DGL_BUILD_SDL=ON \
+        -DGL_BUILD_PANEL=ON -DGL_BUILD_OVERLAY=ON -DGL_BUILD_EXAMPLES=OFF \
+        "-DCMAKE_INSTALL_PREFIX=$(cygpath -m "$GYROLIB_SDK")" >/dev/null
+    "$CMAKE" --build "$B" --config Release --parallel 6 >/dev/null
+    [ "${SKIP_TESTS:-}" ] || ctest --test-dir "$B" -C Release --output-on-failure -E "$GL_SKIP_TESTS"
+    "$CMAKE" --install "$B" --config Release >/dev/null
+fi
 echo "$GYROLIB_NAME x64 SDK: $GYROLIB_SDK"

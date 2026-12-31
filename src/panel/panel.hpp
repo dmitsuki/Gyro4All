@@ -66,5 +66,25 @@ bool present(void* swapchain, void* command_queue, uint32_t color_space);
 void before_resize(void* swapchain);
 void lost();
 }  // namespace dx12
+namespace shm {
+bool init(const wchar_t* mod_dir = nullptr);
+void shutdown();
+bool ready();
+bool layer_active();
+void set_hidden();
+bool publish(ImDrawData* data);
+}  // namespace shm
+namespace window {
+bool init(HWND game_hwnd);
+void shutdown();
+bool ready();
+void set_game_window(HWND game_hwnd);
+HWND overlay_hwnd();
+void submit(ImDrawData* data);
+void hide();
+}  // namespace window
+
+// Input forwarded from Gyro4AllOverlayWindow's WndProc into the panel's ImGui context.
+uint32_t window_message_from_overlay(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 
 }  // namespace g4a

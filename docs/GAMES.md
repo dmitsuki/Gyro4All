@@ -7,7 +7,7 @@
 
 > [!TIP]
 > **Your game isn't listed?** Many games made with the tested engines work without any setup: just try it.
-> If the game isn't working you can [suggest adding support for it here](https://github.com/gfgerard/Gyro4All/issues/new?template=game_support.md)
+> If the game isn't working you can [suggest adding support for it here](https://github.com/dmitsuki/Gyro4All/issues/new?template=game_support.md)
 
 > [!TIP]
 > ## Unreal Engine and Unity
@@ -178,4 +178,4 @@
 
 ## Games and engines to be tested next
 
-Games requested in [open requests](https://github.com/gfgerard/Gyro4All/issues) will be addressed next.
+Games requested in [open requests](https://github.com/dmitsuki/Gyro4All/issues) will be addressed next.

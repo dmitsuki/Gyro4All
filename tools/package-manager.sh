@@ -4,14 +4,74 @@
 # Additional permissions under GNU GPL version 3 section 7: see COPYING.md
 
 # Packs Gyro4All Manager from the current build and the release zips already packed (tools/package-only-gyro4all.sh,
-# x64 and, when there, x86): build/release/Gyro4All-v<version>-manager.zip, with its line in SHA256SUMS.txt. The zip
-# holds Gyro4AllManager.exe and payload/x64, payload/x86: the release zips' own files, which the manager copies into
-# the games, and payload/files.txt, their list: the manager checks it at start. Extract it anywhere but a game's folder. RELEASE_NAME=<name> as in package-only-gyro4all.sh.
+# x64 and, when there, x86): build/release/Gyro4All-v<version>-manager.zip on Windows, or
+# build/release/Gyro4All-v<version>-manager-linux.tar.gz on Linux (with the Vulkan overlay layer), each with its line
+# in SHA256SUMS.txt. The package holds the manager and payload/x64, payload/x86: the release zips' own files, which the
+# manager copies into the games (plus payload/linux on Linux), and payload/files.txt, their list: the manager checks it
+# at start. Extract it anywhere but a game's folder. RELEASE_NAME=<name> as in package-only-gyro4all.sh.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="$(sed -nE 's/^project\(Gyro4All VERSION ([0-9.]+).*/\1/p' "$ROOT/src/CMakeLists.txt")"
 BASE="${RELEASE_NAME:-Gyro4All-v$VERSION}"
 OUT="$ROOT/build/release"
+
+if [ "$(uname -s)" = "Linux" ]; then
+    EXE="$ROOT/build/manager/publish-linux/Gyro4AllManager"
+    [ -f "$EXE" ] || { echo "no Gyro4AllManager: run tools/build-manager.sh first"; exit 1; }
+    [ -f "$OUT/$BASE.zip" ] || { echo "no $BASE.zip: run tools/package-only-gyro4all.sh first"; exit 1; }
+    [ -f "$OUT/$BASE-x86.zip" ] || echo "no $BASE-x86.zip: this manager will not install into 32-bit games"
+    LAYER="$ROOT/build/vk_layer"
+    if [ ! -f "$LAYER/libgyro4all_vk_layer.so" ] || [ ! -f "$LAYER/Gyro4All_overlay.json" ]; then
+        bash "$ROOT/tools/build-vk-layer.sh"
+    fi
+    python -I - "$EXE" "$OUT" "$BASE" "$ROOT" "$LAYER" <<'EOF'
+import hashlib, io, os, sys, tarfile, time, zipfile
+exe, out, base, root, layer = sys.argv[1:6]
+name = base + "-manager-linux.tar.gz"
+now = int(time.time())
+entries = []
+
+def add(arcname, data, mode):
+    entries.append((arcname, data, mode))
+
+with open(exe, "rb") as f:
+    add("Gyro4AllManager", f.read(), 0o755)
+for name_in_repo in ("LICENSE.txt", "COPYING.md"):
+    with open(os.path.join(root, name_in_repo), "rb") as f:
+        add(name_in_repo, f.read(), 0o644)
+files = []
+for arch, suffix in (("x64", ""), ("x86", "-x86")):
+    source = os.path.join(out, base + suffix + ".zip")
+    if os.path.exists(source):
+        with zipfile.ZipFile(source) as release:
+            for item in release.infolist():
+                if item.is_dir():
+                    continue
+                add(f"payload/{arch}/{item.filename}", release.read(item), 0o644)
+                files.append(f"{arch}/{item.filename}")
+for filename, mode in (("libgyro4all_vk_layer.so", 0o755), ("Gyro4All_overlay.json", 0o644)):
+    with open(os.path.join(layer, filename), "rb") as f:
+        add(f"payload/linux/{filename}", f.read(), mode)
+    files.append(f"linux/{filename}")
+files.sort()
+add("payload/files.txt", "".join(f + "\n" for f in files).encode("utf-8"), 0o644)
+with tarfile.open(os.path.join(out, name), "w:gz", compresslevel=9) as tar:
+    for arcname, data, mode in entries:
+        info = tarfile.TarInfo(arcname)
+        info.size = len(data)
+        info.mode = mode
+        info.mtime = now
+        tar.addfile(info, io.BytesIO(data))
+sums = os.path.join(out, "SHA256SUMS.txt")
+lines = [l for l in (open(sums, encoding="utf-8").read().splitlines() if os.path.exists(sums) else []) if not l.endswith("  " + name)]
+lines.append(f"{hashlib.sha256(open(os.path.join(out, name), 'rb').read()).hexdigest()}  {name}")
+open(sums, "w", newline="\n").write("".join(l + "\n" for l in sorted(lines, key=lambda l: l.partition("  ")[2])))
+EOF
+    echo "manager: build/release/$BASE-manager-linux.tar.gz"
+    cat "$OUT/SHA256SUMS.txt"
+    exit 0
+fi
+
 EXE="$ROOT/build/manager/publish/Gyro4AllManager.exe"
 [ -f "$EXE" ] || { echo "no Gyro4AllManager.exe: run tools/build-manager.sh first"; exit 1; }
 EXE_VERSION="$(EXE="$(cygpath -w "$EXE")" powershell.exe -NoProfile -Command '(Get-Item -LiteralPath $env:EXE).VersionInfo.ProductVersion' | tr -d '\r')"

@@ -22,5 +22,13 @@ clone https://github.com/TsudaKageyu/minhook v1.3.4 minhook-1.3.4
 clone https://github.com/ocornut/imgui v1.92.9b imgui-1.92.9b
 clone https://github.com/KhronosGroup/Vulkan-Headers v1.4.309 Vulkan-Headers-1.4.309
 
-bash "$ROOT/tools/build-gyrolib-x64.sh"
-bash "$ROOT/tools/build-gyrolib-x86.sh"
+if [ "$(uname -s)" = "Linux" ]; then
+    bash "$ROOT/tools/setup-xwin.sh"
+    bash "$ROOT/tools/build-gyrolib-x64.sh"
+    if [ "${ARCH:-}" = "x86" ] || [ "${WITH_X86:-0}" = "1" ]; then
+        bash "$ROOT/tools/build-gyrolib-x86.sh"
+    fi
+else
+    bash "$ROOT/tools/build-gyrolib-x64.sh"
+    bash "$ROOT/tools/build-gyrolib-x86.sh"
+fi

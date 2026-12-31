@@ -27,7 +27,7 @@ public static class OldRuntime
     public static (RuntimeProblem Problem, List<string> Files) Find(Game game, Func<string, Version?>? version = null, string? system = null)
     {
         // Wine brings its own runtime, and each game has its own prefix: nothing here tells which one the game gets.
-        if (Wine.Running) return (RuntimeProblem.None, []);
+        if (Platform.NeedsLinuxLaunchOptions) return (RuntimeProblem.None, []);
         version ??= FileVersion;
         system ??= Environment.GetFolderPath(game.X86 ? Environment.SpecialFolder.SystemX86 : Environment.SpecialFolder.System);
         try

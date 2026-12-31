@@ -35,6 +35,10 @@ add_library(gyro_options INTERFACE)
 target_compile_definitions(gyro_options INTERFACE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE
                            "GYRO4ALL_VERSION=\"${PROJECT_VERSION}\"")
 target_compile_options(gyro_options INTERFACE /W4 /permissive- /utf-8 /Zi)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    # Clang inlines memcpy inside __try unless async SEH is enabled, dropping memory-read guards in mem::rd.
+    target_compile_options(gyro_options INTERFACE /EHa)
+endif()
 target_link_libraries(gyro_options INTERFACE GyroLib::gyrolib_sdl minhook)
 
 # core/: engine-neutral (loader, hooks, GyroLib wiring, XInput, native pad, overlay, notices, the per-frame host).
@@ -133,6 +137,9 @@ target_link_libraries(gyro4all_tests PRIVATE minhook)
 target_compile_definitions(gyro4all_tests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE
                            "GYRO4ALL_VERSION=\"${PROJECT_VERSION}\"")
 target_compile_options(gyro4all_tests PRIVATE /W4 /permissive- /utf-8)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    target_compile_options(gyro4all_tests PRIVATE /EHa)
+endif()
 
 # The system-DLL proxy's forwarding (tests/proxy_tests.cpp): a DLL from proxy.cpp and proxy.def alone, as winmm.dll and
 # as version.dll, checked against the system DLLs (results, and on x86 the stack). Never shipped.

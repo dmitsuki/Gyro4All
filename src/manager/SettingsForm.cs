@@ -21,11 +21,15 @@ sealed class SettingsForm : StackPanel
     readonly Dictionary<string, Row> _rows = [];
     readonly InfoBar _problem = new() { Severity = Severity.Error, IsClosable = false };
 
-    public SettingsForm(Game game)
+    public SettingsForm(Game game) : this(GameSettings.Load(game)) { }
+
+    /// <summary>Edits the Gyro4All.ini of a folder directly (a preset).</summary>
+    public SettingsForm(string dir) : this(GameSettings.LoadFromDir(dir)) { }
+
+    SettingsForm(Dictionary<string, (string Value, bool FromProfile)> values)
     {
         Spacing = 14;
         Margin = new(0, 0, 20, 0);  // the scroll bar's place
-        var values = GameSettings.Load(game);
         Children.Add(_problem);
         foreach (var setting in GameSettings.All)
         {

@@ -16,7 +16,14 @@ static class Program
     static int Main(string[] args)
     {
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write($"crash: {e.ExceptionObject}");
-        var app = AppBuilder.Configure<App>().UseWin32().UseSkia().UseHarfBuzz().WithInterFont();
+        var builder = AppBuilder.Configure<App>();
+#if TARGET_WINDOWS
+        builder = builder.UseWin32();
+#elif TARGET_LINUX
+        builder = builder.UseX11();
+#endif
+        var app = builder.UseSkia().UseHarfBuzz().WithInterFont();
+#if TARGET_WINDOWS
         if (Wine.Running)
         {
             Log.Write($"start under Wine {Wine.Version}");
@@ -26,6 +33,7 @@ static class Program
                 RenderingMode = [Win32RenderingMode.Software], CompositionMode = [Win32CompositionMode.RedirectionSurface], OverlayPopups = true,
             });
         }
+#endif
         return app.StartWithClassicDesktopLifetime(args);
     }
 }

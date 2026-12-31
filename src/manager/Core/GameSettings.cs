@@ -109,6 +109,9 @@ public static class GameSettings
         Number("SensorPacingDelayUs", "Pacing delay (microseconds)", "How far behind the frame the motion is played. -1 = automatic, 0 = none.", -1, 5000, -1, 100) with { ShownWhen = ("SensorPacing", On) },
 
         Check("Notices", "On-screen notices", "Off: they go to the log only.", "1") with { Restart = true, Section = "Notices" },
+
+        new("OverlayMode", SettingKind.Choice, "Overlay mode", "how the settings panel is drawn. Auto picks the Vulkan layer on Linux or graphics hooks on Windows, falling back to a standalone overlay window.", "auto")
+            { Restart = true, Section = "Overlay", Choices = [("auto", "Auto"), ("layer", "Vulkan layer (Linux)"), ("window", "Overlay window"), ("hook", "Graphics hooks"), ("off", "Off")] },
     ];
 
     static Setting Check(string key, string label, string help, string fallback = "0") => new(key, SettingKind.Check, label, help, fallback);
@@ -125,50 +128,85 @@ public static class GameSettings
 
     public static string NumberText(double value) => Math.Round(value, 2).ToString(CultureInfo.InvariantCulture);
 
-    static string ModIni(Game game) => Path.Combine(Installer.ModDir(game), "Gyro4All.ini");
-    static string GyroLibIni(Game game) => Path.Combine(Installer.ModDir(game), "gyrolib.ini");
-    static string ProfileIni(Game game) => Path.Combine(Installer.ModDir(game), "profiles", game.ExeStem + ".ini");
+    public static readonly string[] ProfilePrefixes = ["Ads", "AltAds", "Other"];
 
-    /// <summary>Each setting's value in the game, and whether the game's profile sets it: there it wins over Gyro4All.ini.</summary>
-    public static Dictionary<string, (string Value, bool FromProfile)> Load(Game game)
+    public static string ModIni(Game game) => Path.Combine(Installer.ModDir(game), "Gyro4All.ini");
+    public static string GyroLibIniPath(Game game) => Path.Combine(Installer.ModDir(game), GyroLibIni.FileName);
+    public static string ProfileIni(Game game) => Path.Combine(Installer.ModDir(game), "profiles", game.ExeStem + ".ini");
+    public static string ProfileTriggerIniPath(Game game) => ModIni(game);
+
+    /// <summary>Each setting's value in a folder holding Gyro4All.ini, and whether an optional profile sets it.</summary>
+    public static Dictionary<string, (string Value, bool FromProfile)> LoadFromDir(string dir, string? profilePath = null)
     {
-        var (ini, profile) = (ReadText(ModIni(game)), ReadText(ProfileIni(game)));
+        var ini = ReadText(Platform.FindFileIgnoreCase(dir, "Gyro4All.ini") ?? Path.Combine(dir, "Gyro4All.ini"));
+        var profile = "";
+        if (!string.IsNullOrEmpty(profilePath))
+        {
+            var profileDir = Path.GetDirectoryName(profilePath) ?? "";
+            var file = Platform.FindFileIgnoreCase(profileDir, Path.GetFileName(profilePath));
+            if (file is not null) profile = ReadText(file);
+        }
         return All.ToDictionary(s => s.Key, s => IniText.Get(profile, s.Key, IniText.Sections) is { Length: > 0 } value ? (value, true)
                                                  : (IniText.Get(ini, s.Key, IniText.Sections) is { Length: > 0 } own ? own : s.Default, false));
     }
 
-    public static bool HasModIni(Game game) => File.Exists(ModIni(game));
+    /// <summary>Each setting's value in the game, and whether the game's profile sets it: there it wins over Gyro4All.ini.</summary>
+    public static Dictionary<string, (string Value, bool FromProfile)> Load(Game game) =>
+        LoadFromDir(Installer.ModDir(game), ProfileIni(game));
+
+    public static bool HasModIni(Game game) => Platform.FindFileIgnoreCase(Installer.ModDir(game), "Gyro4All.ini") is not null;
+
+    /// <summary>Writes the changed keys into a folder's Gyro4All.ini, creating it if needed; comments and other keys stay.</summary>
+    public static void SaveToDir(string dir, IReadOnlyDictionary<string, string> changes)
+    {
+        Directory.CreateDirectory(dir);
+        var file = Platform.FindFileIgnoreCase(dir, "Gyro4All.ini") ?? Path.Combine(dir, "Gyro4All.ini");
+        var text = changes.Aggregate(ReadText(file), (current, c) => IniText.Set(current, c.Key, c.Value, IniText.Sections[0]));
+        if (text.Length == 0) text = "[Gyro4All]\n";
+        var tmp = file + ".tmp";
+        File.WriteAllText(tmp, text, Encoding.Latin1);
+        File.Move(tmp, file, true);
+    }
 
     /// <summary>Writes the changed keys into Gyro4All.ini; the rest of the file, comments too, stays.</summary>
-    public static void Save(Game game, IReadOnlyDictionary<string, string> changes) => Installer.Guard(game, () =>
-        Replace(ModIni(game), changes.Aggregate(ReadText(ModIni(game)), (text, c) => IniText.Set(text, c.Key, c.Value, IniText.Sections[0]))));
+    public static void Save(Game game, IReadOnlyDictionary<string, string> changes) =>
+        Installer.Guard(game, () => SaveToDir(Installer.ModDir(game), changes));
 
     const string MenuKeyName = "ui.menu_key";
 
+    static string? GyroLibPathOf(Game game) => Platform.FindFileIgnoreCase(Installer.ModDir(game), GyroLibIni.FileName);
+
     /// <summary>The key that opens the panel in the game (F1 to F24), "" = none. GyroLib's default is F10.</summary>
-    public static string MenuKey(Game game) => IniText.Get(ReadText(GyroLibIni(game)), MenuKeyName)?.ToUpperInvariant() ?? "F10";
+    public static string MenuKey(Game game)
+    {
+        var path = GyroLibPathOf(game);
+        return path is null ? "F10" : IniText.Get(ReadText(path), MenuKeyName)?.ToUpperInvariant() ?? "F10";
+    }
 
     /// <summary>The panel can be opened with the controller too (Start + Select).</summary>
-    public static bool MenuOnPad(Game game) => IniText.Get(ReadText(GyroLibIni(game)), "ui.gamepad_menu_shortcut") != "0";
+    public static bool MenuOnPad(Game game)
+    {
+        var path = GyroLibPathOf(game);
+        return (path is null ? null : IniText.Get(ReadText(path), "ui.gamepad_menu_shortcut")) != "0";
+    }
 
-    /// <summary>GyroLib writes gyrolib.ini, with its format's version, on the game's first start: only then can it be edited.</summary>
-    public static bool HasMenuKey(Game game) => File.Exists(GyroLibIni(game));
+    /// <summary>An installed game can have its menu key picked before its first launch: saving creates gyrolib.ini.</summary>
+    public static bool HasMenuKey(Game game) =>
+        game.Installed || GyroLibIni.ExistsInDir(Installer.ModDir(game)) || GyroLibPathOf(game) is not null;
 
-    public static void SetMenuKey(Game game, string key) => Installer.Guard(game, () => Replace(GyroLibIni(game), IniText.Set(ReadText(GyroLibIni(game)), MenuKeyName, key)));
+    public static void SetMenuKey(Game game, string key) => Installer.Guard(game, () =>
+    {
+        var dir = Installer.ModDir(game);
+        var ini = GyroLibIni.LoadFromDir(dir, Texts.Language);
+        ini.MenuKey = key;
+        ini.SaveToDir(dir);
+    });
 
     // Latin-1 both ways: the bytes we don't change stay as they were.
     static string ReadText(string file)
     {
         try { return File.Exists(file) ? File.ReadAllText(file, Encoding.Latin1) : ""; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return ""; }
-    }
-
-    // Swapped in whole: a running game, which watches both files, never reads half of one.
-    static void Replace(string file, string text)
-    {
-        if (!File.Exists(file)) throw new FileNotFoundException(TrF($"{file} is gone."));
-        File.WriteAllText(file + ".tmp", text, Encoding.Latin1);
-        File.Move(file + ".tmp", file, true);
     }
 }
 

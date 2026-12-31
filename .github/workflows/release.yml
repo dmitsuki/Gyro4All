@@ -45,10 +45,14 @@ jobs:
         with:
           name: gyro4all-release
           path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: gyro4all-release-linux
+          path: dist
       - name: Create draft release
         run: |
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "::error::a release v$VERSION (maybe a draft) already exists"; exit 1
           fi
           gh release create "v$VERSION" --draft --generate-notes --target "$GITHUB_SHA" \
-            --title "Gyro4All v$VERSION" "dist/Gyro4All-v$VERSION.zip" "dist/Gyro4All-v$VERSION-x86.zip" "dist/Gyro4All-v$VERSION-manager.zip"             dist/SHA256SUMS.txt
+            --title "Gyro4All v$VERSION" "dist/Gyro4All-v$VERSION.zip" "dist/Gyro4All-v$VERSION-x86.zip" "dist/Gyro4All-v$VERSION-manager.zip" "dist/Gyro4All-v$VERSION-manager-linux.tar.gz" dist/SHA256SUMS.txt

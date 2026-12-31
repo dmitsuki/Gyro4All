@@ -39,7 +39,7 @@ this Program must comply with the GNU GPL.
 
 ## Source code
 
-The source of every release is at <https://github.com/gfgerard/gyro4all>, under the release's tag.
+The source of every release is at <https://github.com/dmitsuki/Gyro4All>, under the release's tag.
 `tools/gyrolib-sdk.sh` there names the exact GyroLib source each release is built with.
 
 ## Third-party components

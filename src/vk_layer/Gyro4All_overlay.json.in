@@ -1,0 +1,19 @@
+{
+  "file_format_version": "1.0.0",
+  "layer": {
+    "name": "VK_LAYER_GYRO4ALL_overlay",
+    "type": "GLOBAL",
+    "library_path": "./libgyro4all_vk_layer.so",
+    "api_version": "1.4.0",
+    "implementation_version": "1",
+    "description": "Gyro4All in-game settings overlay",
+    "functions": {
+      "vkNegotiateLoaderLayerInterfaceVersion": "vkNegotiateLoaderLayerInterfaceVersion",
+      "vkGetInstanceProcAddr": "vkGetInstanceProcAddr",
+      "vkGetDeviceProcAddr": "vkGetDeviceProcAddr"
+    },
+    "disable_environment": {
+      "DISABLE_GYRO4ALL_OVERLAY": "1"
+    }
+  }
+}

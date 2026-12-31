@@ -2,9 +2,11 @@
 // Copyright (C) 2026 gfgerard and the Gyro4All contributors
 // Additional permissions under GNU GPL version 3 section 7: see COPYING.md
 
+using System.Formats.Tar;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Gyro4AllManager.Core;
@@ -17,9 +19,22 @@ public sealed class ManagerTests : IDisposable
 {
     // Before anything reads DataDir.Root: the tests' log lines don't go to this PC's own manager.log.
     [ModuleInitializer]
-    internal static void UseOwnDataFolder() => Environment.SetEnvironmentVariable("GYRO4ALL_MANAGER_DATA", Path.Combine(Path.GetTempPath(), "g4a-manager-tests"));
+    internal static void UseOwnDataFolder()
+    {
+        var data = Path.Combine(RepoRoot, "build", "test-tmp", "manager-data-" + Environment.ProcessId);
+        Environment.SetEnvironmentVariable("GYRO4ALL_MANAGER_DATA", data);
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => { try { if (Directory.Exists(data)) Directory.Delete(data, true); } catch { } };
+    }
 
-    readonly string _root = Directory.CreateTempSubdirectory("g4a-manager-").FullName;
+    static string FindRepoRoot()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+            if (Directory.Exists(Path.Combine(dir.FullName, "src", "manager", "Core"))) return dir.FullName;
+        throw new InvalidOperationException("Repository root not found.");
+    }
+
+    static readonly string RepoRoot = FindRepoRoot();
+    readonly string _root;
     readonly string _payload, _preset;
     static string Here(string file) => Path.Combine(AppContext.BaseDirectory, file);
     static readonly Catalog Real = new()
@@ -30,6 +45,8 @@ public sealed class ManagerTests : IDisposable
 
     public ManagerTests()
     {
+        _root = Path.Combine(RepoRoot, "build", "test-tmp", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_root);
         _payload = Path.Combine(_root, "payload");
         _preset = Path.Combine(_root, "preset");
         foreach (var arch in (string[])["x64", "x86"])
@@ -43,7 +60,7 @@ public sealed class ManagerTests : IDisposable
 
     public void Dispose() => Directory.Delete(_root, true);
 
-    string At(string path) => Path.Combine(_root, path.Replace('/', '\\'));
+    string At(string path) => Path.Combine(_root, Platform.NormalizeSeparators(path));
     string Write(string path, string text)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(At(path))!);
@@ -65,17 +82,19 @@ public sealed class ManagerTests : IDisposable
         var cache = Directory.CreateDirectory(Path.Combine(_root, "images-cache")).FullName;
         const string tall = "https://example.com/tall.jpg", wide = "https://example.com/wide.jpg";
         File.WriteAllText(Path.Combine(cache, Pictures.HeroicName(tall)), "");
+        var install = OperatingSystem.IsWindows() ? @"D:\Heroic\Game" : At("Heroic/Game");
+        var installJson = install.Replace("\\", "\\\\");
         var library = Path.Combine(_root, "legendary_library.json");
         File.WriteAllText(library, $$$"""
             {"library": [
-              {"app_name": "abc", "art_square": "{{{tall}}}", "art_cover": "{{{wide}}}", "install": {"install_path": "D:\\Heroic\\Game"}},
+              {"app_name": "abc", "art_square": "{{{tall}}}", "art_cover": "{{{wide}}}", "install": {"install_path": "{{{installJson}}}"}},
               {"app_name": "none", "art_square": "https://example.com/missing.jpg"}
             ]}
             """);
         Assert.Equal("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", Pictures.HeroicName("abc"));
         var game = Assert.Single(Pictures.HeroicLibrary(library, "library", cache));
         Assert.Equal(("abc", Path.Combine(cache, Pictures.HeroicName(tall)), ""), (game.Id, game.Cover, game.Hero));
-        Assert.True(Text.Same(@"D:\Heroic\Game", game.InstallDir));
+        Assert.True(Text.Same(Text.FullDir(install), game.InstallDir));
     }
 
     [Fact]
@@ -162,11 +181,24 @@ public sealed class ManagerTests : IDisposable
     {
         var exe = Exe("t/Titanfall2.exe");
         Directory.CreateDirectory(At("t/bin/x64_retail"));
-        Assert.Equal(At("t/bin/x64_retail"), Describe("t", "Titanfall 2", "EA").TargetDir);
-        Assert.Equal(At("t"), Describe("t", "Titanfall 2", "Steam").TargetDir);
+        // The rules file keeps its folder with Windows separators; normalize them for the host file system.
+        var catalog = new Catalog
+        {
+            Tested = Real.Tested,
+            Profiles = Real.Profiles,
+            Rules = [.. Real.Rules.Select(r => r with { Folder = Platform.NormalizeSeparators(r.Folder) })],
+        };
+        Game Of(string name, string store, ManagerSettings? settings = null)
+        {
+            var game = new Game { Name = name, Store = store, InstallDir = At("t") };
+            Assert.True(Scanner.Describe(game, catalog, settings ?? new()));
+            return game;
+        }
+        Assert.Equal(At("t/bin/x64_retail"), Of("Titanfall 2", "EA").TargetDir);
+        Assert.Equal(At("t"), Of("Titanfall 2", "Steam").TargetDir);
         var other = Exe("t/sub/other.exe", 5);
-        var settings = new ManagerSettings { ChosenExes = { [At("t").ToUpperInvariant()] = other } };
-        var game = Describe("t", "Titanfall 2", "EA", settings);
+        var userChoice = new ManagerSettings { ChosenExes = { [At("t").ToUpperInvariant()] = other } };
+        var game = Of("Titanfall 2", "EA", userChoice);
         Assert.Equal((At("t/sub"), true), (game.TargetDir, game.FolderChosenByUser));
         Assert.Contains(exe, game.OtherExes);
     }
@@ -200,6 +232,13 @@ public sealed class ManagerTests : IDisposable
         var game = Describe("a", "Game");
         // The fake files' text is their version.
         (RuntimeProblem, string) Find() => OldRuntime.Find(game, f => Version.TryParse(File.ReadAllText(f), out var v) ? v : null, At("system")) is var (p, files) ? (p, string.Join(' ', files)) : default;
+        if (Platform.NeedsLinuxLaunchOptions)
+        {
+            // Under Wine/Proton the runtime is the prefix's own: nothing is ever reported.
+            Write("a/MSVCP140.dll", "14.16");
+            Assert.Equal((RuntimeProblem.None, ""), Find());
+            return;
+        }
         Assert.Equal((RuntimeProblem.Windows, ""), Find());
         Write("system/msvcp140_2.dll", "14.44");
         Write("system/msvcp140.dll", "14.29");
@@ -238,7 +277,8 @@ public sealed class ManagerTests : IDisposable
         Write("preset/gyrolib.ini", "default");
         var game = Describe("a", "Game");
         var dir = game.TargetDir;
-        string Read(string file) => File.ReadAllText(Path.Combine(dir, file));
+        string In(string file) => Path.Combine(dir, Platform.NormalizeSeparators(file));
+        string Read(string file) => File.ReadAllText(In(file));
 
         // Another mod's winmm.dll stays: version.dll is offered, and asking for winmm.dll fails before anything changes.
         File.WriteAllText(Path.Combine(dir, "winmm.dll"), "someone else's");
@@ -250,8 +290,8 @@ public sealed class ManagerTests : IDisposable
         Assert.Equal(("version.dll", "9.8.7", "someone else's", "default"), (game.InstalledAs, game.InstalledVersion, Read("winmm.dll"), Read(@"Gyro4All\gyrolib.ini")));
 
         // An update keeps the game's settings, and a copy of the profile the probe or the user changed.
-        File.WriteAllText(Path.Combine(dir, @"Gyro4All\gyrolib.ini"), "mine");
-        File.WriteAllText(Path.Combine(dir, @"Gyro4All\profiles\Game-Win64-Shipping.ini"), "learned");
+        File.WriteAllText(In(@"Gyro4All\gyrolib.ini"), "mine");
+        File.WriteAllText(In(@"Gyro4All\profiles\Game-Win64-Shipping.ini"), "learned");
         // Another name: one copy of ours stays, the other mod's too.
         Installer.Install(game, _payload, "gyro4all.asi", _preset, InstallSettings.Keep);
         Assert.Equal(("gyro4all.asi", "mine", "shipped", "learned"), (game.InstalledAs, Read(@"Gyro4All\gyrolib.ini"),
@@ -260,15 +300,15 @@ public sealed class ManagerTests : IDisposable
         // The next update that changes the profile keeps that copy; the same content isn't copied twice.
         foreach (var _ in (int[])[1, 2])
         {
-            File.WriteAllText(Path.Combine(dir, @"Gyro4All\profiles\Game-Win64-Shipping.ini"), "older shipped");
+            File.WriteAllText(In(@"Gyro4All\profiles\Game-Win64-Shipping.ini"), "older shipped");
             Assert.Equal("Game-Win64-Shipping.ini.2.bak", Installer.Install(game, _payload, "gyro4all.asi", _preset, InstallSettings.Keep));
         }
         Assert.Equal("", Installer.Install(game, _payload, "gyro4all.asi", _preset, InstallSettings.Keep));
         Assert.Equal(("learned", "older shipped"), (Read(@"Gyro4All\profiles\Game-Win64-Shipping.ini.bak"), Read(@"Gyro4All\profiles\Game-Win64-Shipping.ini.2.bak")));
-        Assert.False(File.Exists(Path.Combine(dir, @"Gyro4All\profiles\Game-Win64-Shipping.ini.3.bak")));
+        Assert.False(File.Exists(In(@"Gyro4All\profiles\Game-Win64-Shipping.ini.3.bak")));
 
         Installer.Remove(game, keepSettings: true);
-        Assert.True(!game.Installed && File.Exists(Path.Combine(dir, @"Gyro4All\gyrolib.ini")) && Read("winmm.dll") == "someone else's");
+        Assert.True(!game.Installed && File.Exists(In(@"Gyro4All\gyrolib.ini")) && Read("winmm.dll") == "someone else's");
         Installer.Remove(game, keepSettings: false);
         Assert.False(Directory.Exists(Path.Combine(dir, "Gyro4All")));
     }
@@ -282,7 +322,21 @@ public sealed class ManagerTests : IDisposable
         using (new FileStream(At("a/winmm.dll"), FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             Assert.Throws<UserError>(() => Installer.Install(game, _payload, "winmm.dll", _preset, InstallSettings.Keep));
-            Assert.Throws<UserError>(() => Installer.Remove(game, false));
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.Throws<UserError>(() => Installer.Remove(game, false));
+            }
+            else
+            {
+                // Unix unlinks an open file; make its folder refuse the change instead.
+                var mode = File.GetUnixFileMode(At("a"));
+                try
+                {
+                    File.SetUnixFileMode(At("a"), mode & ~(UnixFileMode.UserWrite | UnixFileMode.GroupWrite | UnixFileMode.OtherWrite));
+                    Assert.Throws<UserError>(() => Installer.Remove(game, false));
+                }
+                finally { File.SetUnixFileMode(At("a"), mode); }
+            }
         }
         Assert.Equal("winmm.dll", game.InstalledAs);
         Assert.True(Directory.Exists(At("a/Gyro4All")));
@@ -392,9 +446,10 @@ public sealed class ManagerTests : IDisposable
         Write("data/settings.json", """{"Presets": [{"Name": "x", "Folder": "..\\\\.."}, {"Name": "", "Folder": "0123456789ab"}, null, {"Name": "ok", "Folder": "0123456789ab"}]}""");
         Assert.Equal("ok", Assert.Single(ManagerSettings.Load(root).Presets).Name);
 
-        // A list that can't be written stays as it was.
-        using (new FileStream(At("data/settings.json"), FileMode.Open, FileAccess.Read, FileShare.None))
-            Assert.ThrowsAny<Exception>(() => Presets.Save(settings, root, game.Installed ? game : Reinstalled(), "Four"));
+        // A list that can't be written stays as it was (its temporary file is blocked by a folder of that name).
+        Directory.CreateDirectory(At("data/settings.json.new"));
+        Assert.ThrowsAny<Exception>(() => Presets.Save(settings, root, game.Installed ? game : Reinstalled(), "Four"));
+        Directory.Delete(At("data/settings.json.new"));
         Assert.Equal(2, settings.Presets.Count);
 
         Game Reinstalled()
@@ -530,7 +585,15 @@ public sealed class ManagerTests : IDisposable
     {
         Exe("a/Game.exe");
         Exe("other/Elsewhere-Win64-Shipping.exe");
-        using (var link = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{At("a/link")}\" \"{At("other")}\"") { CreateNoWindow = true })!) link.WaitForExit();
+        if (OperatingSystem.IsWindows())
+        {
+            using var link = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{At("a/link")}\" \"{At("other")}\"") { CreateNoWindow = true })!;
+            link.WaitForExit();
+        }
+        else
+        {
+            Directory.CreateSymbolicLink(At("a/link"), At("other"));
+        }
         Assert.True(File.Exists(At("a/link/Elsewhere-Win64-Shipping.exe")));
         Assert.Equal([At("a/Game.exe")], ExeFinder.Find(At("a"), "Game", null, Real).Exes);
         Directory.Delete(At("a/link"));
@@ -622,10 +685,14 @@ public sealed class ManagerTests : IDisposable
     [Fact]
     public void Update_is_offered_only_when_newer_and_checkable()
     {
-        static string Release(string tag, string digest, string host = "github.com/gfgerard/Gyro4All") => $$"""
-            { "tag_name": "{{tag}}", "html_url": "https://x", "assets": [ { "name": "Gyro4All-{{tag}}.zip", "size": 1 },
-              { "name": "Gyro4All-{{tag}}-manager.zip", "size": 5, {{digest}} "browser_download_url": "https://{{host}}/releases/m.zip" } ] }
-            """;
+        static string Release(string tag, string digest, string host = "github.com/dmitsuki/Gyro4All")
+        {
+            var manager = Platform.IsLinux ? $"Gyro4All-{tag}-manager-linux.tar.gz" : $"Gyro4All-{tag}-manager.zip";
+            return $$"""
+                { "tag_name": "{{tag}}", "html_url": "https://x", "assets": [ { "name": "Gyro4All-{{tag}}.zip", "size": 1 },
+                  { "name": "{{manager}}", "size": 5, {{digest}} "browser_download_url": "https://{{host}}/releases/m.zip" } ] }
+                """;
+        }
         const string hash = "\"digest\": \"sha256:AB\",";
         var update = Online.ParseRelease(Release("v1.17.0", hash), new(1, 16, 0));
         Assert.Equal((new Version(1, 17, 0), "AB", 5L), (update!.Version, update.Sha256, update.Size));
@@ -672,33 +739,64 @@ public sealed class ManagerTests : IDisposable
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new Online(new HttpClient(new Stalled()), _root).DownloadAsync(update, new Progress<double>(), cancel.Token).WaitAsync(TimeSpan.FromSeconds(10)));
     }
 
-    string UpdateZip(params (string Name, string Text)[] entries)
+    string UpdateArchive(params (string Name, string Text)[] entries)
     {
-        using var zip = new ZipArchive(File.Create(At("update.zip")), ZipArchiveMode.Create);
-        foreach (var (name, text) in entries)
-            using (var writer = new StreamWriter(zip.CreateEntry(name).Open())) writer.Write(text);
-        return At("update.zip");
+        var path = At(Platform.IsLinux ? "update.tar.gz" : "update.zip");
+        if (Platform.IsLinux)
+        {
+            using var file = File.Create(path);
+            using var gzip = new GZipStream(file, CompressionLevel.Fastest);
+            using var tar = new TarWriter(gzip, TarEntryFormat.Pax);
+            foreach (var (name, text) in entries)
+            {
+                var entry = new PaxTarEntry(TarEntryType.RegularFile, name) { DataStream = new MemoryStream(Encoding.UTF8.GetBytes(text)) };
+                tar.WriteEntry(entry);
+            }
+        }
+        else
+        {
+            using var zip = new ZipArchive(File.Create(path), ZipArchiveMode.Create);
+            foreach (var (name, text) in entries)
+                using (var writer = new StreamWriter(zip.CreateEntry(name).Open())) writer.Write(text);
+        }
+        return path;
     }
 
     [Fact]
     public async Task Self_update_swaps_the_files_or_leaves_them()
     {
-        Write("app/Gyro4AllManager.exe", "old");
+        Write($"app/{SelfUpdate.ExeName}", "old");
         Write("app/payload/x64/winmm.dll", "old");
         Write("app/payload/x64/gone.ini", "old");
         Write("app/mine.txt", "mine");
-        var zip = UpdateZip(("Gyro4AllManager.exe", "new"), ("payload/x64/winmm.dll", "new"));
+        var archive = UpdateArchive((SelfUpdate.ExeName, "new"), ("payload/x64/winmm.dll", "new"));
         // In use: the payload can't move, so the exe must come back.
-        using (new FileStream(At("app/payload/x64/winmm.dll"), FileMode.Open, FileAccess.Read, FileShare.Read))
-            Assert.Throws<UserError>(() => SelfUpdate.Apply(zip, At("app")));
-        Assert.Equal(("old", "old"), (File.ReadAllText(At("app/Gyro4AllManager.exe")), File.ReadAllText(At("app/payload/x64/winmm.dll"))));
-        SelfUpdate.Apply(zip, At("app"));
-        Assert.Equal(("new", "new", "mine"), (File.ReadAllText(At("app/Gyro4AllManager.exe")), File.ReadAllText(At("app/payload/x64/winmm.dll")), File.ReadAllText(At("app/mine.txt"))));
+        if (OperatingSystem.IsWindows())
+        {
+            using (new FileStream(At("app/payload/x64/winmm.dll"), FileMode.Open, FileAccess.Read, FileShare.Read))
+                Assert.Throws<UserError>(() => SelfUpdate.Apply(archive, At("app")));
+        }
+        else
+        {
+            // Unix can rename an open file; make the app folder refuse the update instead.
+            var mode = File.GetUnixFileMode(At("app"));
+            try
+            {
+                File.SetUnixFileMode(At("app"), mode & ~(UnixFileMode.UserWrite | UnixFileMode.GroupWrite | UnixFileMode.OtherWrite));
+                Assert.Throws<UserError>(() => SelfUpdate.Apply(archive, At("app")));
+            }
+            finally { File.SetUnixFileMode(At("app"), mode); }
+        }
+        Assert.Equal(("old", "old"), (File.ReadAllText(At($"app/{SelfUpdate.ExeName}")), File.ReadAllText(At("app/payload/x64/winmm.dll"))));
+        SelfUpdate.Apply(archive, At("app"));
+        Assert.Equal(("new", "new", "mine"), (File.ReadAllText(At($"app/{SelfUpdate.ExeName}")), File.ReadAllText(At("app/payload/x64/winmm.dll")), File.ReadAllText(At("app/mine.txt"))));
         Assert.False(File.Exists(At("app/payload/x64/gone.ini")));
+        if (OperatingSystem.IsLinux())
+            Assert.True(File.GetUnixFileMode(At($"app/{SelfUpdate.ExeName}")).HasFlag(UnixFileMode.UserExecute));
         await SelfUpdate.CleanUpAsync(At("app"), _root);
         Assert.False(Directory.Exists(At("app/update.old")) || Directory.Exists(At("app/update.new")));
-        Assert.Throws<UserError>(() => SelfUpdate.Apply(UpdateZip(("readme.txt", "x")), At("app")));
-        Assert.Equal("new", File.ReadAllText(At("app/Gyro4AllManager.exe")));
+        Assert.Throws<UserError>(() => SelfUpdate.Apply(UpdateArchive(("readme.txt", "x")), At("app")));
+        Assert.Equal("new", File.ReadAllText(At($"app/{SelfUpdate.ExeName}")));
     }
 
     [Fact]
@@ -760,13 +858,55 @@ public sealed class ManagerTests : IDisposable
         Exe("a/Game.exe");
         var game = Describe("a", "Game");
         Assert.Equal(("F10", true, false), (GameSettings.MenuKey(game), GameSettings.MenuOnPad(game), GameSettings.HasMenuKey(game)));
-        Assert.Throws<UserError>(() => GameSettings.SetMenuKey(game, "F8"));  // no gyrolib.ini: GyroLib must write it first
-        Write("a/Gyro4All/gyrolib.ini", "# GyroLib settings\nschema=0.2.0\nui.menu_key=F10\nui.gamepad_menu_shortcut=0\ncontext.101.x=1\n");
+        // Before the first launch, setting the key creates a valid gyrolib.ini with the schema 0.2.0 defaults.
+        GameSettings.SetMenuKey(game, "F8");
+        var path = At("a/Gyro4All/gyrolib.ini");
+        Assert.True(File.Exists(path));
+        var created = GyroLibIni.Parse(File.ReadAllText(path));
+        Assert.Equal(("0.2.0", "F8", true), (created.Schema, created.MenuKey, created.GamepadMenuShortcut));
+        Assert.Equal([GyroLibIni.CameraViewId, GyroLibIni.AdsViewId, GyroLibIni.AltAdsViewId, GyroLibIni.OtherViewId],
+                     created.Views.Keys.ToArray());
+        Assert.Equal(("F8", true), (GameSettings.MenuKey(game), GameSettings.HasMenuKey(game)));
+
+        // Changing the key of an existing file keeps its other values, calibration, unknown keys and views.
+        Write("a/Gyro4All/gyrolib.ini",
+            "# GyroLib settings\nschema=0.2.0\nui.menu_key=F10\nui.gamepad_menu_shortcut=0\n" +
+            "calibration.device.0123456789abcdef.manual=0.12,-0.34,0.56,0.02\n" +
+            "context.1.sensitivity_x=3.5\ncontext.1.flick.mode=2\n" +
+            "context.1001.inherit=1\ncontext.1001.sensitivity_x=4.5\ncontext.1001.gyro.acceleration=2\ncontext.1001.flick.mode=inherit\n" +
+            "future.option=hello\n");
         GameSettings.SetMenuKey(game, "F8");
         Assert.Equal(("F8", false), (GameSettings.MenuKey(game), GameSettings.MenuOnPad(game)));
+        var text = File.ReadAllText(path);
+        Assert.StartsWith("# GyroLib settings\nschema=0.2.0\n", text);
+        Assert.Contains("ui.menu_key=F8\n", text);
+        Assert.Contains("ui.gamepad_menu_shortcut=0\n", text);
+        Assert.Contains("calibration.device.0123456789abcdef.manual=0.12,-0.34,0.56,0.02\n", text);
+        Assert.Contains("context.1001.flick.mode=inherit\n", text);
+        Assert.Contains("future.option=hello\n", text);
+        var edited = GyroLibIni.Parse(text);
+        Assert.Equal(3.5, edited.Resolve(GyroLibIni.CameraViewId, "gyro.sensitivity_x").Value);
+        Assert.Equal(2, edited.Resolve(GyroLibIni.CameraViewId, "flick.mode").Value);
+        Assert.Equal(4.5, edited.Resolve(GyroLibIni.AdsViewId, "gyro.sensitivity_x").Value);
+        Assert.Equal(2, edited.Resolve(GyroLibIni.AdsViewId, "flick.mode").Value);
+        Assert.Contains("flick.mode", edited.Views[GyroLibIni.AdsViewId].ExplicitInherits);
+        Assert.Equal("hello", edited.UnknownKeys["future.option"]);
+
         GameSettings.SetMenuKey(game, "");
-        Assert.Equal("# GyroLib settings\nschema=0.2.0\nui.menu_key=\nui.gamepad_menu_shortcut=0\ncontext.101.x=1\n", File.ReadAllText(At("a/Gyro4All/gyrolib.ini")));
+        edited = GyroLibIni.Parse(File.ReadAllText(path));
+        Assert.Equal(("", false), (edited.MenuKey, edited.GamepadMenuShortcut));
         Assert.Equal("", GameSettings.MenuKey(game));
+        Assert.Equal("hello", edited.UnknownKeys["future.option"]);
+
+        // An installed game has a menu key before its first launch too; saving creates the file.
+        Exe("b/Game.exe");
+        var installed = Describe("b", "Game");
+        Installer.Install(installed, _payload, "winmm.dll", _preset, InstallSettings.Keep);
+        Assert.False(File.Exists(At("b/Gyro4All/gyrolib.ini")));
+        Assert.True(GameSettings.HasMenuKey(installed));
+        Assert.Equal("F10", GameSettings.MenuKey(installed));
+        GameSettings.SetMenuKey(installed, "F9");
+        Assert.Equal("F9", GyroLibIni.LoadFromDir(At("b/Gyro4All")).MenuKey);
 
         Write("a/Gyro4All/Gyro4All.ini", "[Gyro4All]\r\nXInput=2\r\nNotices=0\r\n;ZoomStrength=100\r\n");
         Write("a/Gyro4All/profiles/Game.ini", "[Gyro4All]\r\nXInput=0\r\n[View.Default]\r\nNotices=1\r\n");
@@ -837,7 +977,7 @@ public sealed class ManagerTests : IDisposable
         void Install() => Installer.Install(game, _payload, "winmm.dll", _preset, InstallSettings.Keep);
         Assert.Empty(Installer.MissingFiles(_payload));
         File.Delete(At("payload/x86/Gyro4All/gyrolib.dll"));
-        Assert.Equal([@"x86\Gyro4All\gyrolib.dll"], Installer.MissingFiles(_payload));
+        Assert.Equal([Path.Combine("x86", "Gyro4All", "gyrolib.dll")], Installer.MissingFiles(_payload));
         Install();  // a 64-bit game
         File.Delete(At("payload/x64/Gyro4All/gyrolib.dll"));
         Assert.Throws<UserError>(Install);
@@ -933,5 +1073,407 @@ public sealed class ManagerTests : IDisposable
         Assert.Equal("fr", Texts.Choose("fr"));
         Assert.Equal("Next to game.exe", Texts.TrF($"Next to {"game.exe"}"));
         Assert.Equal("not a text of the table", Texts.Tr("not a text of the table"));
+    }
+
+    [Fact]
+    public void GyroLibIni_round_trip_and_schema_validation()
+    {
+        const string full = """
+            # GyroLib settings
+            schema=0.2.0
+            ui.menu_key=F8
+            ui.gamepad_menu_shortcut=0
+            ui.language=fr
+            calibration.automatic=2
+            calibration.active_residual_limit_dps=0.25
+            calibration.active_time_constant_s=10.5
+            calibration.manual_reference_limit_dps=0.4
+            calibration.device.0123456789abcdef.manual=0.12,-0.34,0.56,0.02
+            context.1.sensitivity_x=3.5
+            context.1.sensitivity_y=4
+            context.1.gyro.activation=3
+            context.1.activation.button=5
+            context.1.activation.trigger=2
+            context.1.gyro.space=2
+            context.1.flick.mode=2
+            context.1001.inherit=1
+            context.1001.sensitivity_x=4.5
+            context.1001.gyro.acceleration=2
+            context.1001.flick.mode=inherit
+            future.option=hello
+            """;
+        var ini = GyroLibIni.Parse(full);
+        Assert.Equal(("0.2.0", "F8", false, "fr"), (ini.Schema, ini.MenuKey, ini.GamepadMenuShortcut, ini.Language));
+        Assert.Equal(2, ini.Shared["calibration.automatic"]);
+        Assert.Equal(0.25, ini.Shared["calibration.active_residual_limit_dps"]);
+        Assert.Equal(10.5, ini.Shared["calibration.active_time_constant_s"]);
+        Assert.Equal(0.4, ini.Shared["calibration.manual_reference_limit_dps"]);
+        Assert.Equal("0.12,-0.34,0.56,0.02", ini.Calibrations["calibration.device.0123456789abcdef.manual"]);
+        Assert.Equal("hello", ini.UnknownKeys["future.option"]);
+
+        var root = ini.Views[GyroLibIni.CameraViewId];
+        Assert.Equal(3.5, root.Values["gyro.sensitivity_x"]);
+        Assert.Equal(4, root.Values["gyro.sensitivity_y"]);
+        Assert.Equal(3, root.Values["gyro.activation"]);
+        Assert.Equal(5, root.Values["activation.button"]);
+        Assert.Equal(2, root.Values["activation.trigger"]);
+        Assert.Equal(2, root.Values["gyro.space"]);
+        Assert.Equal(2, root.Values["flick.mode"]);
+
+        var child = ini.Views[GyroLibIni.AdsViewId];
+        Assert.Equal(GyroLibIni.CameraViewId, child.ParentId);
+        Assert.Equal(4.5, child.Values["gyro.sensitivity_x"]);
+        Assert.Equal(9, child.Values["gyro.fast_sensitivity_x"]);
+        Assert.Equal(8, child.Values["gyro.fast_sensitivity_y"]);
+        Assert.Contains("flick.mode", child.ExplicitInherits);
+        Assert.DoesNotContain("flick.mode", child.Values.Keys);
+
+        var serialized = ini.Serialize();
+        Assert.Contains("calibration.device.0123456789abcdef.manual=0.12,-0.34,0.56,0.02", serialized);
+        Assert.Contains("context.1001.flick.mode=inherit", serialized);
+        Assert.Contains("future.option=hello", serialized);
+        var reparsed = GyroLibIni.Parse(serialized);
+        Assert.Equal((ini.Schema, ini.MenuKey, ini.GamepadMenuShortcut, ini.Language),
+                     (reparsed.Schema, reparsed.MenuKey, reparsed.GamepadMenuShortcut, reparsed.Language));
+        foreach (var key in ini.Shared.Keys) Assert.Equal(ini.Shared[key], reparsed.Shared[key]);
+        Assert.Equal(ini.Calibrations.Count, reparsed.Calibrations.Count);
+        foreach (var (key, value) in ini.Calibrations) Assert.Equal(value, reparsed.Calibrations[key]);
+        foreach (var (key, value) in ini.UnknownKeys) Assert.Equal(value, reparsed.UnknownKeys[key]);
+        Assert.Equal(ini.Views.Keys.ToArray(), reparsed.Views.Keys.ToArray());
+        foreach (var id in ini.Views.Keys)
+        {
+            var (before, after) = (ini.Views[id], reparsed.Views[id]);
+            Assert.Equal(before.ParentId, after.ParentId);
+            Assert.Equal(before.ExplicitInherits.Order().ToArray(), after.ExplicitInherits.Order().ToArray());
+            foreach (var def in GyroLibSettings.ViewSettings)
+                Assert.Equal(ini.Resolve(id, def.Id).Value, reparsed.Resolve(id, def.Id).Value);
+        }
+
+        Assert.Throws<UserError>(() => GyroLibIni.Parse("ui.menu_key=F10\n"));
+        Assert.Throws<UserError>(() => GyroLibIni.Parse("schema=0.2.0\nmalformed line\n"));
+        Assert.Throws<UserError>(() => GyroLibIni.Parse("schema=0.2.0\n=1\n"));
+        Assert.Throws<UserError>(() => GyroLibIni.Parse("schema=0.2.0\nui.menu_key=F8\nui.menu_key=F9\n"));
+        Assert.Throws<UserError>(() => GyroLibIni.Parse("schema=0.3.0\n"));
+    }
+
+    [Fact]
+    public void GyroLibIni_defaults_inheritance_and_coupling()
+    {
+        var ini = GyroLibIni.CreateDefault("fr");
+        Assert.Equal(("0.2.0", "fr"), (ini.Schema, ini.Language));
+        Assert.Equal(1, ini.Shared["calibration.automatic"]);
+        var root = ini.Views[GyroLibIni.CameraViewId];
+        Assert.Equal(0, root.Values["gyro.activation"]);
+        Assert.Equal(1, root.Values["gyro.zoom_compensation"]);
+        Assert.Equal(0, root.Values["flick.mode"]);
+        Assert.Equal([GyroLibIni.CameraViewId, GyroLibIni.AdsViewId, GyroLibIni.AltAdsViewId, GyroLibIni.OtherViewId], ini.Views.Keys.ToArray());
+        Assert.Equal(0u, ini.Views[GyroLibIni.CameraViewId].ParentId);
+        Assert.Equal(GyroLibIni.CameraViewId, ini.Views[GyroLibIni.AdsViewId].ParentId);
+        Assert.Equal(GyroLibIni.AdsViewId, ini.Views[GyroLibIni.AltAdsViewId].ParentId);
+        Assert.Equal(GyroLibIni.CameraViewId, ini.Views[GyroLibIni.OtherViewId].ParentId);
+
+        // Acceleration presets set the fast sensitivities and thresholds; editing one curve switches to Custom.
+        ini.Set(GyroLibIni.CameraViewId, "gyro.sensitivity_x", 3);
+        ini.Set(GyroLibIni.CameraViewId, "gyro.sensitivity_y", 4);
+        ini.Set(GyroLibIni.CameraViewId, "gyro.slow_threshold_dps", 12);
+        ini.Set(GyroLibIni.CameraViewId, "gyro.fast_threshold_dps", 120);
+        ini.Set(GyroLibIni.CameraViewId, "gyro.acceleration", 2);
+        Assert.Equal(2, root.Values["gyro.acceleration"]);
+        Assert.Equal(6, root.Values["gyro.fast_sensitivity_x"]);
+        Assert.Equal(8, root.Values["gyro.fast_sensitivity_y"]);
+        Assert.Equal(5, root.Values["gyro.slow_threshold_dps"]);
+        Assert.Equal(75, root.Values["gyro.fast_threshold_dps"]);
+        ini.Set(GyroLibIni.CameraViewId, "gyro.fast_sensitivity_x", 7.5);
+        Assert.Equal(4, root.Values["gyro.acceleration"]);
+        Assert.Equal(7.5, root.Values["gyro.fast_sensitivity_x"]);
+        Assert.Equal(8, root.Values["gyro.fast_sensitivity_y"]);
+
+        // Flick stick thresholds keep release below start, whichever one moves.
+        ini.Set(GyroLibIni.CameraViewId, "flick.stick_release_threshold", 0.95);
+        Assert.Equal(0.95, root.Values["flick.stick_release_threshold"]);
+        Assert.Equal(1, root.Values["flick.stick_start_threshold"]);
+        ini.Set(GyroLibIni.CameraViewId, "flick.stick_start_threshold", 0.5);
+        Assert.Equal(0.5, root.Values["flick.stick_start_threshold"]);
+        Assert.Equal(0.45, root.Values["flick.stick_release_threshold"]);
+
+        // ClearOverride restores inheritance, and keeps an explicit inherit for a preset's curve.
+        var child = ini.GetOrCreateView(GyroLibIni.AdsViewId);
+        ini.Set(child.Id, "gyro.sensitivity_x", 6);
+        Assert.False(ini.Resolve(child.Id, "gyro.sensitivity_x").IsInherited);
+        ini.ClearOverride(child.Id, "gyro.sensitivity_x");
+        var inherited = ini.Resolve(child.Id, "gyro.sensitivity_x");
+        Assert.Equal((3.0, true, (uint?)GyroLibIni.CameraViewId), (inherited.Value, inherited.IsInherited, inherited.SourceViewId));
+        ini.Set(child.Id, "gyro.acceleration", 2);
+        Assert.Equal(6, child.Values["gyro.fast_sensitivity_x"]);
+        ini.ClearOverride(child.Id, "gyro.fast_sensitivity_x");
+        Assert.Contains("gyro.fast_sensitivity_x", child.ExplicitInherits);
+        Assert.DoesNotContain("gyro.fast_sensitivity_x", child.Values.Keys);
+        ini.ClearOverride(child.Id, "gyro.acceleration");
+        Assert.Empty(child.ExplicitInherits);
+
+        // Reparenting refuses self-parenting, missing parents and cycles.
+        Assert.Throws<UserError>(() => ini.SetParent(GyroLibIni.AdsViewId, GyroLibIni.AdsViewId));
+        Assert.Throws<UserError>(() => ini.SetParent(GyroLibIni.CameraViewId, GyroLibIni.AltAdsViewId));
+        Assert.Throws<UserError>(() => ini.SetParent(GyroLibIni.AdsViewId, 9999));
+        Assert.Equal(GyroLibIni.CameraViewId, ini.Views[GyroLibIni.AdsViewId].ParentId);
+        ini.SetParent(GyroLibIni.OtherViewId, GyroLibIni.AdsViewId);
+        Assert.Equal(GyroLibIni.AdsViewId, ini.Views[GyroLibIni.OtherViewId].ParentId);
+
+        // Loading an empty folder gives defaults without creating a file; saving writes gyrolib.ini atomically.
+        var dir = At("gyro-empty");
+        Directory.CreateDirectory(dir);
+        var loaded = GyroLibIni.LoadFromDir(dir, "de");
+        Assert.Equal(("0.2.0", "de", 4), (loaded.Schema, loaded.Language, loaded.Views.Count));
+        Assert.False(File.Exists(Path.Combine(dir, GyroLibIni.FileName)));
+        loaded.MenuKey = "F9";
+        loaded.SaveToDir(dir);
+        Assert.Equal([GyroLibIni.FileName], Directory.EnumerateFiles(dir).Select(f => Path.GetFileName(f)!).ToArray());
+        var saved = GyroLibIni.LoadFromDir(dir, "fr");
+        Assert.Equal(("F9", "de"), (saved.MenuKey, saved.Language));
+    }
+
+    [Fact]
+    public void Presets_create_empty_and_edit_settings()
+    {
+        var root = At("data");
+        var settings = new ManagerSettings();
+        var preset = Presets.CreateEmpty(settings, root, "Fresh");
+        var dir = Presets.DirOf(root, preset);
+        Assert.Equal("Fresh", preset.Name);
+        Assert.True(Presets.Usable(root, preset));
+        Assert.Contains(settings.Presets, p => p.Folder == preset.Folder);
+        var gyro = GyroLibIni.LoadFromDir(dir);
+        Assert.Equal(("0.2.0", "en", 4), (gyro.Schema, gyro.Language, gyro.Views.Count));
+        Assert.Equal("[Gyro4All]\n", File.ReadAllText(Path.Combine(dir, "Gyro4All.ini")));
+
+        gyro.Set(GyroLibIni.CameraViewId, "gyro.activation", 3);
+        gyro.Set(GyroLibIni.CameraViewId, "activation.button", 8);
+        gyro.SaveToDir(dir);
+        var reloaded = GyroLibIni.LoadFromDir(dir);
+        Assert.Equal(3, reloaded.Resolve(GyroLibIni.CameraViewId, "gyro.activation").Value);
+        Assert.Equal(8, reloaded.Resolve(GyroLibIni.CameraViewId, "activation.button").Value);
+        Assert.Equal(1, reloaded.Shared["calibration.automatic"]);
+
+        GameSettings.SaveToDir(dir, new Dictionary<string, string> { ["AdsProfileButton"] = "LT", ["AdsProfileMode"] = "Hold" });
+        var values = GameSettings.LoadFromDir(dir);
+        Assert.Equal(("LT", false), (values["AdsProfileButton"].Value, values["AdsProfileButton"].FromProfile));
+        Assert.Equal("Hold", values["AdsProfileMode"].Value);
+        var ini = File.ReadAllText(Path.Combine(dir, "Gyro4All.ini"));
+        Assert.Contains("[Gyro4All]\n", ini);
+        Assert.Contains("AdsProfileButton=LT\n", ini);
+        Assert.Contains("AdsProfileMode=Hold\n", ini);
+    }
+
+    [Fact]
+    public void PeReader_parses_icon_and_version_info()
+    {
+        static void W16(byte[] data, int offset, int value)
+        {
+            data[offset] = (byte)value;
+            data[offset + 1] = (byte)(value >> 8);
+        }
+        static void W32(byte[] data, int offset, uint value)
+        {
+            data[offset] = (byte)value;
+            data[offset + 1] = (byte)(value >> 8);
+            data[offset + 2] = (byte)(value >> 16);
+            data[offset + 3] = (byte)(value >> 24);
+        }
+        static byte[] VersionBlock(string key, ushort valueLength, ushort type, byte[] value, params byte[][] children)
+        {
+            var keyBytes = Encoding.Unicode.GetBytes(key + "\0");
+            var valueStart = (6 + keyBytes.Length + 3) & ~3;
+            var childrenStart = (valueStart + value.Length + 3) & ~3;
+            var total = childrenStart + children.Sum(c => c.Length);
+            var block = new byte[total];
+            W16(block, 0, total);
+            W16(block, 2, valueLength);
+            W16(block, 4, type);
+            keyBytes.CopyTo(block, 6);
+            value.CopyTo(block, valueStart);
+            var pos = childrenStart;
+            foreach (var child in children)
+            {
+                child.CopyTo(block, pos);
+                pos += child.Length;
+            }
+            return block;
+        }
+
+        var fixedInfo = new byte[52];
+        W32(fixedInfo, 0, 0xFEEF04BD);
+        W32(fixedInfo, 4, 0x00010000);
+        W32(fixedInfo, 8, 0x00010002);
+        W32(fixedInfo, 12, 0x00030004);
+        var productName = Encoding.Unicode.GetBytes("Ultimate ASI Loader\0");
+        var product = VersionBlock("ProductName", (ushort)(productName.Length / 2), 1, productName);
+        var table = VersionBlock("040904b0", 0, 1, [], product);
+        var stringInfo = VersionBlock("StringFileInfo", 0, 1, [], table);
+        var version = VersionBlock("VS_VERSION_INFO", 52, 0, fixedInfo, stringInfo);
+
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x11, 0x22, 0x33, 0x44];
+        const int iconId = 7;
+        var group = new byte[20];
+        W16(group, 0, 0);
+        W16(group, 2, 1);
+        W16(group, 4, 1);
+        group[6] = 48;
+        group[7] = 48;
+        W16(group, 10, 1);
+        W16(group, 12, 32);
+        W32(group, 14, (uint)png.Length);
+        W16(group, 18, iconId);
+
+        const int rootDir = 0x00, groupType = 0x28, iconType = 0x40, versionType = 0x58;
+        const int groupName = 0x70, iconName = 0x88, versionName = 0xA0;
+        const int groupEntry = 0xB8, iconEntry = 0xC8, versionEntry = 0xD8;
+        const int groupData = 0x100;
+        var iconData = (groupData + group.Length + 3) & ~3;
+        var versionData = (iconData + png.Length + 3) & ~3;
+        var rsrc = new byte[versionData + version.Length];
+
+        void Dir(int offset, params (uint Id, uint Value)[] entries)
+        {
+            W16(rsrc, offset + 12, 0);
+            W16(rsrc, offset + 14, entries.Length);
+            for (var i = 0; i < entries.Length; i++)
+            {
+                W32(rsrc, offset + 16 + i * 8, entries[i].Id);
+                W32(rsrc, offset + 16 + i * 8 + 4, entries[i].Value);
+            }
+        }
+        void DataEntry(int offset, int dataOffset, int size)
+        {
+            W32(rsrc, offset, 0x1000u + (uint)dataOffset);
+            W32(rsrc, offset + 4, (uint)size);
+        }
+        const uint Sub = 0x80000000u;
+        Dir(rootDir, (14, Sub | groupType), (3, Sub | iconType), (16, Sub | versionType));
+        Dir(groupType, (1, Sub | groupName));
+        Dir(iconType, (iconId, Sub | iconName));
+        Dir(versionType, (1, Sub | versionName));
+        Dir(groupName, (0x0409, groupEntry));
+        Dir(iconName, (0x0409, iconEntry));
+        Dir(versionName, (0x0409, versionEntry));
+        DataEntry(groupEntry, groupData, group.Length);
+        DataEntry(iconEntry, iconData, png.Length);
+        DataEntry(versionEntry, versionData, version.Length);
+        group.CopyTo(rsrc, groupData);
+        png.CopyTo(rsrc, iconData);
+        version.CopyTo(rsrc, versionData);
+
+        const int peOffset = 0x40;
+        const int coff = peOffset + 4;
+        const int optional = coff + 20;
+        const int optionalSize = 0xF0;
+        const int sections = optional + optionalSize;
+        const int rawPointer = 0x200;
+        var file = new byte[rawPointer + rsrc.Length];
+        file[0] = (byte)'M';
+        file[1] = (byte)'Z';
+        W32(file, 0x3C, peOffset);
+        file[peOffset] = (byte)'P';
+        file[peOffset + 1] = (byte)'E';
+        W16(file, coff, 0x8664);
+        W16(file, coff + 2, 1);
+        W16(file, coff + 16, optionalSize);
+        W16(file, optional, 0x20B);
+        W32(file, optional + 108, 16);
+        W32(file, optional + 112 + 2 * 8, 0x1000);
+        W32(file, optional + 112 + 2 * 8 + 4, (uint)rsrc.Length);
+        Encoding.ASCII.GetBytes(".rsrc").CopyTo(file, sections);
+        W32(file, sections + 8, (uint)rsrc.Length);
+        W32(file, sections + 12, 0x1000);
+        W32(file, sections + 16, (uint)rsrc.Length);
+        W32(file, sections + 20, rawPointer);
+        rsrc.CopyTo(file, rawPointer);
+
+        var exe = At("pe-test.exe");
+        File.WriteAllBytes(exe, file);
+        Assert.Equal(png, PeReader.ExtractBestIconIco(exe));
+        var info = PeReader.ReadVersionInfo(exe);
+        Assert.Single(info);
+        Assert.Equal("Ultimate ASI Loader", info["ProductName"]);
+        Assert.Equal("Ultimate ASI Loader", info["productname"]);
+        Assert.Equal(new Version(1, 2, 3, 4), PeReader.ReadFileVersion(exe));
+
+        var bogus = At("pe-bogus.exe");
+        File.WriteAllBytes(bogus, [1, 2, 3]);
+        Assert.Null(PeReader.ExtractBestIconIco(bogus));
+        Assert.Empty(PeReader.ReadVersionInfo(bogus));
+        Assert.Null(PeReader.ReadFileVersion(bogus));
+        File.WriteAllBytes(bogus, file[..0x100]);
+        Assert.Null(PeReader.ExtractBestIconIco(bogus));
+        Assert.Empty(PeReader.ReadVersionInfo(bogus));
+        Assert.Null(PeReader.ReadFileVersion(bogus));
+        var missing = At("pe-missing.exe");
+        Assert.Null(PeReader.ExtractBestIconIco(missing));
+        Assert.Empty(PeReader.ReadVersionInfo(missing));
+        Assert.Null(PeReader.ReadFileVersion(missing));
+    }
+
+    [Fact]
+    public void Platform_locale_and_linux_overlay()
+    {
+        (string? Locale, string Expected)[] locales =
+        [
+            ("fr_FR.UTF-8", "fr"), ("de_DE", "de"), ("es_ES.UTF-8", "es"), ("it_IT", "it"),
+            ("pt_BR.UTF-8", "pt"), ("ru_RU.UTF-8", "ru"), ("zh_CN.UTF-8", "zh-CN"), ("zh_SG.UTF-8", "zh-CN"),
+            ("zh_TW.UTF-8", "en"), ("C", "en"), (null, "en"),
+        ];
+        foreach (var (locale, expected) in locales)
+            Assert.Equal(expected, Platform.FromPosixLocale(locale));
+
+        var payload = At("overlay-payload");
+        var dataHome = At("overlay-data");
+        Assert.Equal(LayerStatus.Unavailable, LinuxOverlay.Check(payload, dataHome));
+        var payloadLib = Path.Combine(payload, "linux", LinuxOverlay.Lib64Name);
+        Directory.CreateDirectory(Path.GetDirectoryName(payloadLib)!);
+        byte[] libBytes = [1, 2, 3, 4];
+        File.WriteAllBytes(payloadLib, libBytes);
+        Assert.Equal(LayerStatus.NotInstalled, LinuxOverlay.Check(payload, dataHome));
+
+        LinuxOverlay.Install(payload, dataHome);
+        Assert.Equal(LayerStatus.Installed, LinuxOverlay.Check(payload, dataHome));
+        var manifest = LinuxOverlay.ManifestPath(dataHome);
+        Assert.True(File.Exists(manifest));
+        var json = File.ReadAllText(manifest);
+        Assert.Contains(LinuxOverlay.LayerName, json);
+        Assert.Contains("DISABLE_GYRO4ALL_OVERLAY", json);
+        using (var doc = JsonDocument.Parse(json))
+        {
+            var layer = doc.RootElement.GetProperty("layer");
+            Assert.Equal(LinuxOverlay.LayerName, layer.GetProperty("name").GetString());
+            Assert.Equal("1", layer.GetProperty("disable_environment").GetProperty("DISABLE_GYRO4ALL_OVERLAY").GetString());
+            Assert.Equal(Path.GetFullPath(LinuxOverlay.Lib64Path(dataHome)), layer.GetProperty("library_path").GetString());
+        }
+        Assert.Equal(libBytes, File.ReadAllBytes(LinuxOverlay.Lib64Path(dataHome)));
+        if (OperatingSystem.IsLinux())
+            Assert.True(File.GetUnixFileMode(LinuxOverlay.Lib64Path(dataHome)).HasFlag(UnixFileMode.UserExecute));
+
+        byte[] changed = [9, 9, 9, 9];
+        File.WriteAllBytes(LinuxOverlay.Lib64Path(dataHome), changed);
+        Assert.Equal(LayerStatus.Outdated, LinuxOverlay.Check(payload, dataHome));
+        LinuxOverlay.Install(payload, dataHome);
+        Assert.Equal(LayerStatus.Installed, LinuxOverlay.Check(payload, dataHome));
+
+        LinuxOverlay.Remove(dataHome);
+        Assert.False(File.Exists(manifest));
+        Assert.False(File.Exists(LinuxOverlay.Lib64Path(dataHome)));
+        Assert.Equal(LayerStatus.NotInstalled, LinuxOverlay.Check(payload, dataHome));
+    }
+
+    [Fact]
+    public void Heroic_and_lutris_helpers()
+    {
+        var root = At("lutris");
+        var cover = Write("lutris/coverart/slug.jpg", "cover");
+        var hero = Write("lutris/banners/slug.png", "banner");
+        Assert.Equal((cover, hero), Scanner.LutrisPictures(root, "slug"));
+        var cover2 = Write("lutris/coverart/other.png", "cover2");
+        var hero2 = Write("lutris/banners/other.jpg", "banner2");
+        Assert.Equal((cover2, hero2), Scanner.LutrisPictures(root, "other"));
+        Assert.Equal(("", ""), Scanner.LutrisPictures(root, ""));
+        Assert.Equal(("", ""), Scanner.LutrisPictures(root, "missing"));
     }
 }

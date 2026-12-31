@@ -24,7 +24,17 @@ if [ "${FC3_DIAG:-0}" = 1 ]; then BUILD="$BUILD-fc3diag"; RELEASE_NAME="${RELEAS
 VERSION="$(sed -nE 's/^project\(Gyro4All VERSION ([0-9.]+).*/\1/p' "$ROOT/src/CMakeLists.txt")"
 [ -n "$VERSION" ] || { echo "no version in project() of src/CMakeLists.txt"; exit 1; }
 
-DLL="$BUILD/Release/winmm.dll"
+host_path() {
+    if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s\n' "$1"; fi
+}
+
+if [ "$(uname -s)" = "Linux" ]; then
+    DLL="$BUILD/winmm.dll"
+    PANEL_DLL="$BUILD/panel/gyro4all.dll"
+else
+    DLL="$BUILD/Release/winmm.dll"
+    PANEL_DLL="$BUILD/panel/Release/gyro4all.dll"
+fi
 # The DLL must carry this exact version (its log line), so a stale build can't be shipped under a new name.
 grep -aq "Gyro4All $VERSION in " "$DLL" || { echo "$DLL is not version $VERSION (build failed?)"; exit 1; }
 
@@ -37,7 +47,7 @@ mkdir -p "$STAGE/Gyro4All/profiles" "$STAGE/Gyro4All/licenses" "$STAGE/Gyro4All/
 cp "$DLL" "$STAGE/winmm.dll"
 cp "$SDK/bin/gyrolib.dll" "$STAGE/Gyro4All/gyrolib.dll"
 # The settings panel of D3D11/D3D10/D3D9 games (loaded by winmm.dll only there). Its ImGui is under GyroLib's ImGui.txt.
-cp "$BUILD/panel/Release/gyro4all.dll" "$STAGE/Gyro4All/gyro4all.dll"
+cp "$PANEL_DLL" "$STAGE/Gyro4All/gyro4all.dll"
 # Empty profiles are left out: they set nothing.
 for f in "$ROOT/profiles/"*.ini; do
     if [ -s "$f" ]; then cp "$f" "$STAGE/Gyro4All/profiles/"; else echo "skipped empty profile: $(basename "$f")"; fi
@@ -54,7 +64,7 @@ cp "$ROOT/README.md" "$STAGE/Gyro4All/readme/README.md"
 for doc in TROUBLESHOOTING ADVANCED CREDITS GAMES; do cp "$ROOT/docs/$doc.md" "$STAGE/Gyro4All/readme/docs/$doc.md"; done
 
 # Python's zipfile writes forward-slash paths (PowerShell 5.1's Compress-Archive writes backslashes).
-python -I - "$(cygpath -w "$STAGE")" "$(cygpath -w "$OUT/$NAME.zip")" <<'EOF'
+python -I - "$(host_path "$STAGE")" "$(host_path "$OUT/$NAME.zip")" <<'EOF'
 import os, sys, zipfile
 src, dst = sys.argv[1], sys.argv[2]
 with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
@@ -70,8 +80,8 @@ if [ "${FC3_DIAG:-0}" = 1 ]; then
     exit 0
 fi
 # The checksum users compare with Get-FileHash or sha256sum -c (sha256sum's format: hash, two spaces, file name).
-# One line per zip of this name (x64, x86 and tools/package-manager.sh's manager): this zip's line replaces its old one, other names' lines are dropped.
-python -I - "$(cygpath -w "$OUT/$NAME.zip")" "$(cygpath -w "$OUT/SHA256SUMS.txt")" "$BASE" <<'EOF'
+# One line per archive of this name (x64, x86 and tools/package-manager.sh's manager): this zip's line replaces its old one, other names' lines are dropped.
+python -I - "$(host_path "$OUT/$NAME.zip")" "$(host_path "$OUT/SHA256SUMS.txt")" "$BASE" <<'EOF'
 import hashlib, os, sys
 zip_path, sums, base = sys.argv[1], sys.argv[2], sys.argv[3]
 name = os.path.basename(zip_path)
@@ -79,12 +89,12 @@ lines = {}
 if os.path.exists(sums):
     for line in open(sums, encoding="utf-8").read().splitlines():
         other = line.partition("  ")[2]
-        if other in (base + ".zip", base + "-x86.zip", base + "-manager.zip") and other != name and os.path.exists(os.path.join(os.path.dirname(sums), other)):
+        if other in (base + ".zip", base + "-x86.zip", base + "-manager.zip", base + "-manager-linux.tar.gz") and other != name and os.path.exists(os.path.join(os.path.dirname(sums), other)):
             lines[other] = line
 lines[name] = f"{hashlib.sha256(open(zip_path, 'rb').read()).hexdigest()}  {name}"
 open(sums, "w", newline="\n").write("".join(lines[k] + "\n" for k in sorted(lines)))
 EOF
 echo "release: build/release/$NAME.zip"
 echo "checksum: build/release/SHA256SUMS.txt"
-python -I -c "import sys, zipfile; [print(f'  {i.file_size:>9}  {i.filename}') for i in zipfile.ZipFile(sys.argv[1]).infolist()]" "$(cygpath -w "$OUT/$NAME.zip")"
+python -I -c "import sys, zipfile; [print(f'  {i.file_size:>9}  {i.filename}') for i in zipfile.ZipFile(sys.argv[1]).infolist()]" "$(host_path "$OUT/$NAME.zip")"
 cat "$OUT/SHA256SUMS.txt"

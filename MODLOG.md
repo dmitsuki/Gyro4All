@@ -16,6 +16,67 @@ or gyro to stick.
 - In a separate run, weapon aim was confirmed on screen and in the log (`CameraControlZoom`, `gyro enabled=1`).
   With the free camera count steady at 225, writes rose from 220 to 364 while aim updates rose from 153 to 473.
 
+## 2026-12-30: Linux overlay overhaul, native Linux Manager, and full `gyrolib.ini` editor
+
+- **Why:** On Linux/Proton (observed with Pragmata, RE Engine DX12), pressing `F10` showed no overlay because
+  `overlay::attach()` and `overlay::poll_menu_key()` returned early unless an in-process DXGI/Streamline/D3D12 swapchain
+  was captured. `Gyro4AllManager` was also Windows-only (`net10.0-windows`, `Avalonia.Win32`, `System.Drawing.Common`),
+  and `gyrolib.ini` could not be edited in detail before launching a game.
+- **Tier 1 Linux overlay (`src/vk_layer/`, `src/core/overlay_shm.h`, `src/panel/panel_shm.cpp`):**
+  - Added native Linux Vulkan implicit layer `VK_LAYER_GYRO4ALL_overlay` (`libgyro4all_vk_layer.so`, manifest
+    `Gyro4All_overlay.json`, `api_version` `1.4.0`) exporting only `vkNegotiateLoaderLayerInterfaceVersion`,
+    `vkGetInstanceProcAddr`, and `vkGetDeviceProcAddr`, with no `libvulkan.so` linkage.
+  - Activates when `WINEPREFIX`, `WINELOADER`, `STEAM_COMPAT_DATA_PATH`, or `GYRO4ALL_OVERLAY` is set (passthrough for
+    native Linux Vulkan apps); disabled completely with `DISABLE_GYRO4ALL_OVERLAY=1`.
+  - Uses file-backed shared memory (`overlay_shm.h`, `G4A_SHM_MAGIC`, `G4A_SHM_VERSION=1`) discovered via
+    `/proc/self/maps` (avoiding Wine's `Z:\proc\self\stat` PID mismatch), double-buffered ImDrawData frames, and a
+    monotonic `layer_present_seq` counter checked against the local Windows clock (`GetTickCount64`).
+  - Bumped `G4A_ABI_VERSION` in `src/panel/gyro4all_panel.h` to `10u` (`G4A_CREATE_SHM`, `G4A_CREATE_WINDOW`,
+    `shm_layer_active`, `switch_backend`, `shutdown`).
+- **Tier 2 fallback & `OverlayMode` (`src/panel/panel_window.cpp`, `src/core/overlay.cpp`, `src/core/panel_host.cpp`, `src/core/settings.cpp`):**
+  - Added standalone owned Win32 layered popup window (`Gyro4AllOverlayWindow`, CPU 2D software rasterizer via
+    `UpdateLayeredWindow`) with zero graphics hooks.
+  - Added `OverlayMode` (`auto`, `layer`, `window`, `hook`, `off`) to `Gyro4All.ini`, `settings_ui.cpp`, and all 8
+    languages in `settings_text.hpp`. Under Wine/Proton, `auto`/`layer` install zero graphics hooks; `auto` falls back
+    from SHM to the overlay window after 2000 ms (and promotes back if the layer activates later). On Windows, `auto`
+    falls back after 5000 ms or renderer failure.
+  - Added `g_menu_key_edge` (`WM_KEYDOWN`/`WM_SYSKEYDOWN`, non-repeat) in `hk_wndproc` so Wine/Wayland `F10` presses are
+    not dropped by polling alone; `find_game_window()` excludes `Gyro4AllNotice` and `Gyro4AllOverlayWindow`.
+- **Native Linux Manager (`src/manager/`):**
+  - Retargeted `Gyro4AllManager.csproj` and `tests/manager/ManagerTests.csproj` to `net10.0` (conditional `Avalonia.X11`
+    on Linux / `Avalonia.Win32` on Windows, dropped `System.Drawing.Common` and redundant `Microsoft.Win32.Registry`
+    reference).
+  - Added `Core/PeReader.cs` (PE32+ icon and version-info reader), `Core/Platform.cs` (locale/process/file helpers),
+    `Core/LinuxOverlay.cs` (Vulkan layer status/install/update/remove), Steam/Heroic/Lutris/Bottles discovery (native &
+    Flatpak, cross-platform SQLite), and `.tar.gz` packaging/self-update on Linux (`tools/build-manager.sh`,
+    `tools/package-manager.sh`, `tools/package-only-gyro4all.sh`, `.github/workflows/build.yml` `build-linux` job).
+- **Full `gyrolib.ini` (`schema=0.2.0`) & preset editor (`src/manager/Core/GyroLibSettings.cs`, `Core/GyroLibIni.cs`, `GyroLibForm.cs`):**
+  - Strict `schema=0.2.0` parser/validator/atomic writer preserving `calibration.device.<16-hex>.manual` and unknown keys.
+  - Tabbed editor for shared settings, standard views (`Camera`, `ADS`, `ALT_ADS`, `OTHER`) and custom views with
+    inheritance, coupled acceleration/flick-stick rules, activator buttons/triggers/touch bindings, pre-first-launch
+    editing, creating/editing presets from scratch, and inline `Gyro4All.ini` profile trigger cards.
+  - Aligned `OverlayMode` labels/help/choices with `settings_text.hpp` and updated `src/manager/texts.json` (394 keys).
+  - Note: dynamic labels/choices from `GyroLibSettings` are passed to `Tr(...)` at runtime rather than as literals, so
+    non-English UI currently falls back to English for those fields (`Texts_are_translated` forbids unreferenced static
+    keys in `texts.json`).
+- **Linux cross-build toolchain (`tools/setup-xwin.sh`, `tools/cmake/clang-cl-xwin.cmake`, `tools/build-vk-layer.sh`):**
+  - Added `clang-cl` + `lld-link` + `xwin` + `Ninja` + `wine` support to `fetch-deps.sh`, `build-gyrolib-x64.sh`,
+    `build-gyro4all.sh`, `test-gyro4all.sh`, and `src/CMakeLists.txt` (`/EHa` under Clang). Fixed a Clang compile error
+    in `src/engines/naughtyDog/naughty_dog_engine.cpp` (`GyroPitch` nested struct DMIs) and an exact float comparison in
+    `tests/profile_tests.cpp` (`test_mea_view_lead`).
+- **Verified (builds & unit tests only):**
+  - `dotnet test tests/manager/ManagerTests.csproj`: 59 passed, 0 failed, 0 warnings, 0 errors (incl. `GyroLibIni`,
+    `Presets`, `PeReader`, `Platform`/`LinuxOverlay`, `Heroic`/`Lutris`, `.tar.gz` self-update, `Texts_*`, and
+    `Form_agrees_with_the_game_panel`).
+  - `bash tools/test-gyro4all.sh` (under Wine): `gyro4all_tests.exe` 3401 checks, 0 failed (incl. `test_overlay_shm`);
+    `gyro4all_proxy_tests.exe` 32 checks, 0 failed.
+  - `bash tools/build-manager.sh` (`linux-x64` executable) and `dotnet build -r win-x64`: 0 warnings, 0 errors.
+  - `bash tools/build-vk-layer.sh`: 3 Vulkan exports only, no `libvulkan.so`, loads/unloads under `GYRO4ALL_OVERLAY=1`
+    and skips loading under `DISABLE_GYRO4ALL_OVERLAY=1`.
+  - Release packaging (`Gyro4All-v1.19.0.zip`, `Gyro4All-v1.19.0-manager-linux.tar.gz`, `SHA256SUMS.txt`): verified.
+- **Not yet tested in game:** Pragmata on Proton / KDE Wayland, HDR10/scRGB rendering, live DualSense / `F10` input,
+  and live `Gyro4AllManager` GUI launch on Wayland. Version remains `1.19.0`.
+
 ## 2026-12-30: One-frame jumps in a scope: the zoom compensation missing for a frame (all games)
 
 - The Last of Us Part II, sniper scope (7.2 degrees horizontal, gyro x0.078), `MotionTrace=120` at 79 FPS: about 28 single frames in 120 s in which

@@ -2,7 +2,6 @@
 // Copyright (C) 2026 gfgerard and the Gyro4All contributors
 // Additional permissions under GNU GPL version 3 section 7: see COPYING.md
 
-using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -84,8 +83,9 @@ public static partial class Installer
         {
             foreach (var dll in Directory.EnumerateFiles(dir, "*.dll"))
             {
-                var info = FileVersionInfo.GetVersionInfo(dll);
-                if (AsiMark().IsMatch($"{info.ProductName}|{info.FileDescription}|{info.InternalName}")) return Path.GetFileName(dll);
+                var info = PeReader.ReadVersionInfo(dll);
+                string Value(string key) => info.TryGetValue(key, out var value) ? value : "";
+                if (AsiMark().IsMatch($"{Value("ProductName")}|{Value("FileDescription")}|{Value("InternalName")}")) return Path.GetFileName(dll);
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
@@ -126,7 +126,7 @@ public static partial class Installer
     {
         var list = Path.Combine(payloadRoot, PayloadList);
         if (!File.Exists(list)) return [PayloadList];
-        return [.. File.ReadLines(list).Where(l => l.Length > 0).Select(l => l.Replace('/', '\\')).Where(f => !File.Exists(Path.Combine(payloadRoot, f)))];
+        return [.. File.ReadLines(list).Where(l => l.Length > 0).Select(Platform.NormalizeSeparators).Where(f => !File.Exists(Path.Combine(payloadRoot, f)))];
     }
 
     /// <summary>Returns the name of the copy kept of a profile that differed from the shipped one, "" if none was replaced.</summary>
@@ -137,7 +137,7 @@ public static partial class Installer
         var payload = Path.Combine(payloadRoot, game.X86 ? "x86" : "x64");
         // The other architecture's files aren't needed. Without the list nobody knows what is missing.
         if (!File.Exists(Path.Combine(payload, "winmm.dll")) || !File.Exists(Path.Combine(payloadRoot, PayloadList))
-            || MissingFiles(payloadRoot).Any(f => f.StartsWith($"{Path.GetFileName(payload)}\\", StringComparison.Ordinal)))
+            || MissingFiles(payloadRoot).Any(f => f.StartsWith(Path.GetFileName(payload) + Path.DirectorySeparatorChar, StringComparison.Ordinal)))
             throw new UserError(PayloadProblem);
         Refresh(game);
         var dir = game.TargetDir;
@@ -242,11 +242,11 @@ public static partial class Installer
     public static string ModDir(Game game)
     {
         var local = Path.Combine(game.TargetDir, "Gyro4All");
-        if (File.Exists(Path.Combine(local, "Gyro4All.ini")) || File.Exists(Path.Combine(local, "Gyro4All.log"))) return local;
+        if (Platform.FindFileIgnoreCase(local, "Gyro4All.ini") is not null || Platform.FindFileIgnoreCase(local, "Gyro4All.log") is not null) return local;
         var localAppData = Wine.Running ? Wine.GameLocalAppData(game.InstallDir, game.SteamAppId) : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if (localAppData.Length == 0) return local;
         var fallback = Path.Combine(localAppData, "Gyro4All", game.ExeStem);
-        return File.Exists(Path.Combine(fallback, "Gyro4All.log")) ? fallback : local;
+        return Platform.FindFileIgnoreCase(fallback, "Gyro4All.log") is not null ? fallback : local;
     }
 
     public static bool HasSettings(string dir) => SettingsFiles.Any(f => File.Exists(Path.Combine(dir, f)));

@@ -44,6 +44,12 @@ bool attach(gl_context* ctx);
 // overlay.cpp, DX12 games: attach the panel DLL for the Gyro4All window (no swapchain target of its own; window is
 // the captured DX12 swapchain's). The panel draws through dx12_present, after GyroLib's DX12 overlay.
 bool attach_dx12(gl_context* ctx, HWND window);
+// Zero-hook overlay backends (ABI 10): Linux Vulkan implicit layer via SHM, or standalone owned layered Win32 window.
+bool attach_shm(gl_context* ctx, HWND window);
+bool attach_window(gl_context* ctx, HWND window);
+bool shm_layer_active();
+bool switch_backend(uint32_t flags);
+void shutdown();
 // Game thread, after attach: the window the game presents to now when it isn't the panel's any more (the panel's input
 // moved there), else nullptr. dx12_window: the captured DX12 swapchain's window when the panel is in its DX12 mode (a
 // D3D10/D3D11 swapchain the game also makes doesn't move it), else nullptr.

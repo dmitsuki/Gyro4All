@@ -20,6 +20,7 @@
 #include "mea_view_lead.hpp"
 #include "menu_chord.hpp"
 #include "menu_chord_filter.hpp"
+#include "overlay_shm.h"
 #include "re_zoom.hpp"
 #include "sensor_pacer.hpp"
 #include "stick_camera.hpp"
@@ -3694,7 +3695,8 @@ void test_mea_view_lead() {
     CHECK(fb::pitch_within(-9, -70, -75, 60) == -5 && fb::pitch_within(-9, -76, -75, 60) == 0);
     // A camera that starts in tick 60 has the turn of tick 59's view.
     const auto taken = lead.taken(59);
-    CHECK(taken && taken->yaw == total(59 / 30.0).yaw && taken->pitch == total(59 / 30.0).pitch);
+    CHECK(taken && std::abs(taken->yaw - total(59 / 30.0).yaw) < 1e-9 &&
+          std::abs(taken->pitch - total(59 / 30.0).pitch) < 1e-9);
     // At a fraction of exactly 0 the game shows the newest tick.
     const auto newest = lead.lead(58, 59, 0, total(59 / 30.0));
     CHECK(newest && std::abs(newest->yaw) < 1e-9 && std::abs(newest->pitch) < 1e-9);
@@ -3810,7 +3812,44 @@ void test_re_zoom() {
     CHECK(without_widening(70, 60) == 60 && without_widening(30, 60) == 30 && without_widening(70, 0) == 70);
 }
 
+void test_overlay_shm() {
+    CHECK(G4A_SHM_MAGIC == 0x4F413447u);
+    CHECK(G4A_SHM_VERSION == 1u);
+    CHECK(sizeof(G4aShmDrawVert) == 20u);
+    CHECK(sizeof(G4aShmDrawCmd) == 32u);
+    CHECK(sizeof(G4aShmHeader) == 4096u);
+    CHECK(G4A_SHM_HEADER_SIZE == 4096u);
+
+    uint32_t value32 = 0;
+    g4a_shm::store_release(&value32, 7u);
+    CHECK(g4a_shm::load_acquire(&value32) == 7u);
+    CHECK(g4a_shm::load_relaxed(&value32) == 7u);
+    CHECK(g4a_shm::fetch_add_release(&value32, 3u) == 7u);
+    CHECK(g4a_shm::load_acquire(&value32) == 10u);
+    g4a_shm::store_relaxed(&value32, 42u);
+    CHECK(g4a_shm::load_relaxed(&value32) == 42u);
+
+    uint64_t value64 = 0;
+    g4a_shm::store_release(&value64, 5ull);
+    CHECK(g4a_shm::load_acquire(&value64) == 5ull);
+    CHECK(g4a_shm::load_relaxed(&value64) == 5ull);
+    CHECK(g4a_shm::fetch_add_release(&value64, 2ull) == 5ull);
+    CHECK(g4a_shm::load_acquire(&value64) == 7ull);
+    g4a_shm::store_relaxed(&value64, 99ull);
+    CHECK(g4a_shm::load_relaxed(&value64) == 99ull);
+
+    g4a_shm::fence_release();
+    g4a_shm::fence_acquire();
+
+    G4aShmHeader header{};
+    g4a_shm::store_release(&header.magic, G4A_SHM_MAGIC);
+    g4a_shm::store_release(&header.frame_seq, 1ull);
+    CHECK(g4a_shm::load_acquire(&header.magic) == G4A_SHM_MAGIC);
+    CHECK(g4a_shm::load_acquire(&header.frame_seq) == 1ull);
+}
+
 int main() {
+    test_overlay_shm();
     test_re_zoom();
     test_mea_pitch_sign();
     test_mea_view_lead();

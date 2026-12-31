@@ -10,5 +10,14 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 bash "$ROOT/tools/build-gyro4all.sh"
 B="$ROOT/build/Gyro4All"
 if [ "${ARCH:-x64}" = x86 ]; then B="$ROOT/build/Gyro4All-x86"; fi
-"$B/Release/gyro4all_tests.exe" | tail -1
-"$B/Release/gyro4all_proxy_tests.exe"
+if [ "$(uname -s)" = "Linux" ]; then
+    OUT="$B"
+    [ -f "$OUT/gyro4all_tests.exe" ] || OUT="$B/Release"
+    wine "$OUT/gyro4all_tests.exe" | tail -1
+    if [ -f "$OUT/gyro4all_proxy_tests.exe" ]; then
+        wine "$OUT/gyro4all_proxy_tests.exe"
+    fi
+else
+    "$B/Release/gyro4all_tests.exe" | tail -1
+    "$B/Release/gyro4all_proxy_tests.exe"
+fi

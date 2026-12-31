@@ -6,6 +6,7 @@
 
 #include "com.hpp"
 #include "hooks.hpp"
+#include "host.hpp"
 #include "log.hpp"
 #include "mem.hpp"
 #include "panel_host.hpp"
@@ -126,7 +127,63 @@ std::atomic<bool> g_renderer_ready{false}, g_renderer_failed{false}, g_reinit{fa
 bool g_subclassed = false;
 HWND g_subclassed_hwnd = nullptr;  // the window hk_wndproc is on
 std::atomic<UINT> g_menu_vk{0};  // virtual key of the panel shortcut (handled by polling)
+std::atomic<bool> g_menu_key_edge{false};  // non-repeat WM_KEYDOWN/WM_SYSKEYDOWN edge (Wine/Wayland fix)
 bool g_menu_key_down = false;
+
+enum class OverlayMode { Auto, Layer, Window, Hook, Off };
+enum class ActiveBackend { None, Hook, Shm, Window };
+
+OverlayMode g_mode = OverlayMode::Auto;
+ActiveBackend g_active_backend = ActiveBackend::None;
+bool g_window_fallback_promoted = false;
+ULONGLONG g_attached_at = 0;
+ULONGLONG g_first_hwnd_at = 0;
+
+const char* overlay_mode_name(OverlayMode mode) {
+    switch (mode) {
+        case OverlayMode::Auto: return "auto";
+        case OverlayMode::Layer: return "layer";
+        case OverlayMode::Window: return "window";
+        case OverlayMode::Hook: return "hook";
+        case OverlayMode::Off: return "off";
+    }
+    return "auto";
+}
+
+OverlayMode parse_overlay_mode(const std::string& s) {
+    if (s.empty() || _stricmp(s.c_str(), "auto") == 0) return OverlayMode::Auto;
+    if (_stricmp(s.c_str(), "layer") == 0) return OverlayMode::Layer;
+    if (_stricmp(s.c_str(), "window") == 0) return OverlayMode::Window;
+    if (_stricmp(s.c_str(), "hook") == 0) return OverlayMode::Hook;
+    if (_stricmp(s.c_str(), "off") == 0) return OverlayMode::Off;
+    log("overlay: OverlayMode=%s not known (auto, layer, window, hook, off); using auto", s.c_str());
+    return OverlayMode::Auto;
+}
+
+HWND find_game_window() {
+    struct Search {
+        HWND best = nullptr;
+        long long best_area = 0;
+    } search;
+    EnumWindows(
+        [](HWND hwnd, LPARAM param) -> BOOL {
+            auto& s = *reinterpret_cast<Search*>(param);
+            DWORD pid = 0;
+            GetWindowThreadProcessId(hwnd, &pid);
+            if (pid != GetCurrentProcessId() || !IsWindowVisible(hwnd) || IsIconic(hwnd)) return TRUE;
+            wchar_t cls[64] = {};
+            if (GetClassNameW(hwnd, cls, 64)) {
+                if (_wcsicmp(cls, L"Gyro4AllNotice") == 0 || _wcsicmp(cls, L"Gyro4AllOverlayWindow") == 0) return TRUE;
+            }
+            RECT r{};
+            if (!GetClientRect(hwnd, &r)) return TRUE;
+            const long long area = 1ll * (r.right - r.left) * (r.bottom - r.top);
+            if (area > s.best_area) s.best = hwnd, s.best_area = area;
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&search));
+    return search.best;
+}
 LARGE_INTEGER g_freq{}, g_last_present{};
 UINT g_buffer_count = 0;
 DXGI_FORMAT g_buffer_format = DXGI_FORMAT_UNKNOWN;
@@ -1395,6 +1452,8 @@ bool is_keyboard(UINT m) { return (m >= WM_KEYFIRST && m <= WM_KEYLAST); }
 LRESULT CALLBACK hk_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     const bool menu_key = (msg == WM_KEYDOWN || msg == WM_KEYUP || msg == WM_SYSKEYDOWN || msg == WM_SYSKEYUP) &&
                           g_menu_vk != 0 && wp == g_menu_vk;
+    if (menu_key && (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) && !(lp & (1ll << 30)))
+        g_menu_key_edge.store(true, std::memory_order_release);
     const bool alt_f4 = msg == WM_SYSKEYDOWN && wp == VK_F4;
     const bool game_release = releases_held_key(msg, wp, lp);
     if (game_release && msg == WM_INPUT) return CallWindowProcW(g_wndproc, hwnd, msg, wp, lp);
@@ -1851,6 +1910,12 @@ void hook_get_proc_address(bool after_startup) {
 
 void install(const std::wstring& settings_path, bool late, bool get_proc_after_startup) {
     g_late = late;
+    g_mode = parse_overlay_mode(settings::get_string(L"OverlayMode"));
+    if (g_mode == OverlayMode::Off) {
+        g_enabled = false;
+        log("overlay: disabled by OverlayMode=off");
+        return;
+    }
     hooks::add("user32.dll", "SetWindowsHookExA", reinterpret_cast<void*>(&hk_set_hook_a),
                reinterpret_cast<void**>(&g_set_hook_a));
     hooks::add("user32.dll", "SetWindowsHookExW", reinterpret_cast<void*>(&hk_set_hook_w),
@@ -1859,6 +1924,15 @@ void install(const std::wstring& settings_path, bool late, bool get_proc_after_s
     g_enabled = panel_enabled_in_ini(settings_path, why);
     if (!g_enabled) {
         log("overlay: disabled by gyrolib.ini (%s); no graphics hooks installed", why.c_str());
+        return;
+    }
+    if (g_mode == OverlayMode::Window) {
+        log("overlay: enabled (%s); OverlayMode=window: zero graphics hooks", why.c_str());
+        return;
+    }
+    if (host::under_wine() && (g_mode == OverlayMode::Auto || g_mode == OverlayMode::Layer)) {
+        log("overlay: enabled (%s); Wine/Proton detected (OverlayMode=%s): zero graphics hooks (SHM Vulkan layer%s)",
+            why.c_str(), overlay_mode_name(g_mode), g_mode == OverlayMode::Auto ? ", window fallback" : "");
         return;
     }
     QueryPerformanceFrequency(&g_freq);
@@ -1928,7 +2002,35 @@ void attach_bridge(gl_context* ctx) {
 }
 
 bool attach(gl_context* ctx) {
-    if (!g_enabled) return false;
+    if (!g_enabled || g_mode == OverlayMode::Off) return false;
+    if (g_active_backend == ActiveBackend::Shm || g_active_backend == ActiveBackend::Window) {
+        if (HWND moved = panel_host::follow_window(find_game_window())) {
+            unsubclass();
+            subclass(moved);
+        }
+        if (g_mode == OverlayMode::Auto && g_active_backend == ActiveBackend::Shm) {
+            if (panel_host::shm_layer_active()) {
+                g_attached_at = GetTickCount64();
+            } else if (g_attached_at && GetTickCount64() - g_attached_at > 2000) {
+                if (panel_host::switch_backend(G4A_CREATE_WINDOW)) {
+                    g_active_backend = ActiveBackend::Window;
+                    g_window_fallback_promoted = true;
+                    log("overlay: Linux Vulkan layer not detected after 2000 ms: switching to standalone overlay window");
+                }
+            }
+        } else if (g_mode == OverlayMode::Auto && g_active_backend == ActiveBackend::Window && g_window_fallback_promoted) {
+            if (panel_host::shm_layer_active()) {
+                if (panel_host::switch_backend(G4A_CREATE_SHM)) {
+                    g_active_backend = ActiveBackend::Shm;
+                    g_window_fallback_promoted = false;
+                    g_attached_at = GetTickCount64();
+                    log("overlay: Linux Vulkan layer became active: switching back to Vulkan layer");
+                }
+            }
+        }
+        attach_bridge(ctx);
+        return true;
+    }
     if (panel_host::api()) {  // the panel DLL is in (the static panel came first, or the DX12 window below)
         // A DX12 panel follows the captured swapchain's window: the game can destroy the first one and make another
         // (RDR2), and a panel left on the dead window has a client area of 0x0 and draws nothing.
@@ -1943,6 +2045,35 @@ bool attach(gl_context* ctx) {
         }
         attach_bridge(ctx);
         return true;
+    }
+    if (g_mode == OverlayMode::Window) {
+        HWND hwnd = find_game_window();
+        if (!hwnd) return false;
+        if (!panel_host::attach_window(ctx, hwnd)) return false;
+        g_active_backend = ActiveBackend::Window;
+        subclass(hwnd);
+        attach_bridge(ctx);
+        return true;
+    }
+    if (host::under_wine() && (g_mode == OverlayMode::Auto || g_mode == OverlayMode::Layer)) {
+        HWND hwnd = find_game_window();
+        if (!hwnd) return false;
+        if (panel_host::attach_shm(ctx, hwnd)) {
+            g_active_backend = ActiveBackend::Shm;
+            g_attached_at = GetTickCount64();
+            subclass(hwnd);
+            attach_bridge(ctx);
+            return true;
+        }
+        if (g_mode == OverlayMode::Auto && panel_host::attach_window(ctx, hwnd)) {
+            g_active_backend = ActiveBackend::Window;
+            g_window_fallback_promoted = false;
+            subclass(hwnd);
+            attach_bridge(ctx);
+            log("overlay: SHM init failed; using standalone overlay window");
+            return true;
+        }
+        return false;
     }
     HWND hwnd = nullptr;
     {
@@ -1964,19 +2095,41 @@ bool attach(gl_context* ctx) {
         // with a captured DX12 swapchain the game's API is decided.
         // GyroLib's panel needs the window's messages even when gyro4all.dll can't attach (subclass is idempotent).
         subclass(hwnd);
-        if (panel_host::attach_dx12(ctx, hwnd)) attach_bridge(ctx);
+        if (panel_host::attach_dx12(ctx, hwnd)) {
+            g_active_backend = ActiveBackend::Hook;
+            attach_bridge(ctx);
+        }
         return true;
     }
     if (!g_overlay.load()) {  // no DX12 swapchain: a D3D10/D3D11/D3D9 game's panel, once it has a target
         find_missed_swapchain();
         // A D3D10/D3D11 swapchain the game doesn't present to (Alan Wake 2 makes a D3D11 one ~2 s before its D3D12 one,
         // MODLOG 2026-10-30) gets no panel yet: one frontend per context, so it would keep it from the DX12 swapchain.
-        if (panel_host::target() && (!panel_host::target_has_presented() || panel_host::target_idle_ms() >= kAdoptIdleMs))
-            return false;
-        if (!panel_host::attach(ctx)) return false;
-        subclass(panel_host::window());
-        attach_bridge(ctx);
-        return true;
+        const bool dxgi_waiting = panel_host::target() &&
+                                  (!panel_host::target_has_presented() || panel_host::target_idle_ms() >= kAdoptIdleMs);
+        if (!dxgi_waiting && panel_host::attach(ctx)) {
+            g_active_backend = ActiveBackend::Hook;
+            subclass(panel_host::window());
+            attach_bridge(ctx);
+            return true;
+        }
+        if (!host::under_wine() && g_mode == OverlayMode::Auto) {
+            if (HWND game_hwnd = find_game_window()) {
+                if (!g_first_hwnd_at) g_first_hwnd_at = GetTickCount64();
+                const bool timed_out = GetTickCount64() - g_first_hwnd_at > 5000;
+                if (g_renderer_failed || timed_out) {
+                    if (panel_host::attach_window(ctx, game_hwnd)) {
+                        g_active_backend = ActiveBackend::Window;
+                        subclass(game_hwnd);
+                        attach_bridge(ctx);
+                        log("overlay: %s; switched to standalone overlay window",
+                            g_renderer_failed ? "hook renderer failed" : "no swapchain captured after 5000 ms");
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
     return false;
 }
@@ -1988,6 +2141,14 @@ void process() {
 }
 
 bool available() {
+    if (g_active_backend == ActiveBackend::Shm) {
+        const g4a_api* panel = panel_host::api();
+        return panel_host::shm_layer_active() || (panel && panel->ready());
+    }
+    if (g_active_backend == ActiveBackend::Window) {
+        const g4a_api* panel = panel_host::api();
+        return panel && panel->ready();
+    }
     if (g_overlay.load()) return !g_renderer_failed;
     const g4a_api* panel = panel_host::api();
     return panel && panel->ready();
@@ -2004,15 +2165,29 @@ void poll_menu_key(gl_context* ctx, bool focused) {
         g_last_panel_open = gl_panel_open(ctx) != 0;
         log("overlay: panel state %s", g_last_panel_open ? "open" : "closed");
     }
-    if ((!overlay && !panel) || !g_menu_vk) return;
+    const bool edge = g_menu_key_edge.exchange(false, std::memory_order_acquire);
+    if (!g_menu_vk) return;
     const bool down = focused && (GetAsyncKeyState(int(g_menu_vk.load())) & 0x8000) != 0;
+    const bool pressed_edge = edge || (down && !g_menu_key_down);
+    if (!overlay && !panel) {
+        static bool logged_early = false;
+        if (pressed_edge && !logged_early) {
+            logged_early = true;
+            log("overlay: F%u pressed before panel attached (OverlayMode=%s, hwnd=%p)", key, overlay_mode_name(g_mode),
+                static_cast<void*>(find_game_window()));
+        }
+        g_menu_key_down = down;
+        return;
+    }
     // The Gyro4All window expanded alone (GyroLib's panel closed for it): the key closes it, and its release is not
     // passed on either, so GyroLib's panel doesn't open.
     static bool closing = false;
-    if (down && !g_menu_key_down && panel_host::settings_expanded() && !gl_panel_open(ctx)) {
+    if (pressed_edge && panel_host::settings_expanded() && !gl_panel_open(ctx)) {
         panel_host::close_settings();
         log("overlay: F%u pressed: Gyro4All settings closed", key);
-        closing = true;
+        closing = down;
+        g_menu_key_down = down;
+        return;
     }
     if (closing) {
         if (!down) closing = false;
@@ -2020,7 +2195,11 @@ void poll_menu_key(gl_context* ctx, bool focused) {
         return;
     }
     if (panel) {  // GyroLib's static panel toggles itself on the configured key's first press
-        if (down != g_menu_key_down) {
+        if (edge && !down) {
+            panel->function_key(key, 1, 0);
+            panel->function_key(key, 0, 0);
+            log("overlay: F%u pressed (gyro4all.dll panel, renderer %s)", key, panel->ready() ? "ready" : "not ready");
+        } else if (down != g_menu_key_down) {
             panel->function_key(key, down ? 1 : 0, 0);
             if (down)
                 log("overlay: F%u pressed (gyro4all.dll panel, renderer %s)", key, panel->ready() ? "ready" : "not ready");
@@ -2031,14 +2210,14 @@ void poll_menu_key(gl_context* ctx, bool focused) {
     // The mouse hooks (inline) can block this thread longer than the 250 ms after which GyroLib closes the panel (GTA V
     // Enhanced: 286 ms), so the first press installs them, and the panel opens on the next frame, after a fresh gl_update.
     static bool hooks_ready = false, open_next = false;
-    if (down && !g_menu_key_down && !hooks_ready && !gl_panel_open(ctx)) {
+    if (pressed_edge && !hooks_ready && !gl_panel_open(ctx)) {
         hooks_ready = open_next = true;
         hook_cursor_moves();
         steammouse::prepare_panel_mouse();
         g_menu_key_down = down;
         return;
     }
-    if (std::exchange(open_next, false) || (down && !g_menu_key_down)) {
+    if (std::exchange(open_next, false) || pressed_edge) {
         const uint32_t open = gl_panel_open(ctx) ? 0 : 1;
         const int32_t r = g_renderer_failed ? GL_UNAVAILABLE : gl_overlay_set_open(overlay, open);
         log("overlay: F%u pressed: request %s (%d)%s%s", gl_get_menu_key(ctx), open ? "open" : "close", r,

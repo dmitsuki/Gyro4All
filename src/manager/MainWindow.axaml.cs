@@ -92,7 +92,10 @@ public sealed partial class MainWindow : Window
     {
         foreach (var (control, property, english) in _markupTexts) control.SetValue(property, Tr(english));
         // Named for Chinese: the font Windows would pick by itself may be a Japanese one.
-        if (Texts.Language == "zh-CN") FontFamily = new("fonts:Inter#Inter, Microsoft YaHei UI");
+        if (Texts.Language == "zh-CN")
+            FontFamily = Platform.IsLinux
+                ? new("fonts:Inter#Inter, Noto Sans CJK SC, WenQuanYi Micro Hei")
+                : new("fonts:Inter#Inter, Microsoft YaHei UI");
         else ClearValue(FontFamilyProperty);
         VersionLine.Text = TrF($"Manager {ThisVersion}");
         if (_versionRead) VersionLine.Text += "  ·  " + (_payloadVersion.Length > 0 ? TrF($"installs Gyro4All {_payloadVersion}") : Tr("no Gyro4All in its payload folder"));
@@ -123,6 +126,7 @@ public sealed partial class MainWindow : Window
         _ = SelfUpdate.CleanUpAsync(Root, DataDir.Root);
         (_payloadVersion, _versionRead) = (await _readingVersion, true);
         ShowFixedTexts();
+        if (Platform.IsLinux) ShowLinuxOverlayStatus();
         await CheckPayloadAsync();
         await ScanAsync();
         await CheckUpdateAsync(asked: false);
@@ -134,7 +138,9 @@ public sealed partial class MainWindow : Window
     {
         var missing = Installer.MissingFiles(Payload);
         if (missing.Count == 0) return;
-        var names = Directory.Exists(Payload) ? missing.Select(f => Path.Combine("payload", f)) : ["payload"];
+        var names = Directory.Exists(Payload)
+            ? missing.Select(f => Path.Combine("payload", Platform.NormalizeSeparators(f)))
+            : ["payload"];
         var content = new StackPanel
         {
             Spacing = 12,
@@ -501,7 +507,7 @@ public sealed partial class MainWindow : Window
         var (key, onPad) = (GameSettings.MenuKey(game), GameSettings.MenuOnPad(game));
         MenuKey.SelectedItem = key.Length > 0 ? key : Tr("None");
         MenuKey.IsEnabled = GameSettings.HasMenuKey(game);
-        MenuKeyNote.Text = !MenuKey.IsEnabled ? Tr("Start the game once with Gyro4All to change it.") : onPad ? Tr("Start + Select on the controller opens it too.") : key.Length == 0 ? Tr("Nothing opens the panel now.") : "";
+        MenuKeyNote.Text = !MenuKey.IsEnabled ? Tr("Install Gyro4All in this game first.") : onPad ? Tr("Start + Select on the controller opens it too.") : key.Length == 0 ? Tr("Nothing opens the panel now.") : "";
         ProbeHelp.IsVisible = game.HasProbe;
         SetOrHide(Notes, game.Tested is null ? "" : Catalog.Shown(game.Tested.NotesCell));
 
@@ -529,7 +535,7 @@ public sealed partial class MainWindow : Window
             InstallSettings.Clean => Tr("Starts with Gyro4All's own settings."),
             _ => "",
         };
-        LaunchPanel.IsVisible = Wine.Running;
+        LaunchPanel.IsVisible = Platform.NeedsLinuxLaunchOptions;
         // gyro4all.asi: what Wine has to take from the folder is the DLL of the ASI loader.
         LaunchLine.Text = Wine.LaunchOptions(ChosenName != Installer.Asi ? ChosenName : AsiLoaderName(game));
         var versions = Installer.CompareInstalled(game, _payloadVersion);
@@ -566,7 +572,8 @@ public sealed partial class MainWindow : Window
         if (name == Installer.Asi && (await FindAsiLoaderAsync(game)).Length == 0 && !await AskForAsiLoaderAsync(game)) { if (Selected == game) ShowGame(); return; }
         if (await AskAboutRuntimeAsync(game, installing: true) is not { } oldFiles) return;
         var keptProfile = "";
-        var done = (Wine.Running ? Tr("Installed. Set the launch options below once, then start the game and move the controller: the camera turns.") : Tr("Installed. Start the game and move the controller: the camera turns.")) + PanelHint(game);
+        var done = (Platform.NeedsLinuxLaunchOptions ? Tr("Installed. Set the launch options below once, then start the game and move the controller: the camera turns.") : Tr("Installed. Start the game and move the controller: the camera turns.")) + PanelHint(game);
+        var profileFolder = Path.Combine("Gyro4All", "profiles");
         if (await DoAsync(game, () =>
             {
                 keptProfile = Installer.Install(game, Payload, name, preset is null ? "" : Presets.DirOf(DataDir.Root, preset), settings);
@@ -574,7 +581,7 @@ public sealed partial class MainWindow : Window
                 else if (settings == InstallSettings.Clean) Presets.Forget(_settings, DataDir.Root, game);
                 OldRuntime.Rename(game, oldFiles);
             }, done) && keptProfile.Length > 0)
-            Say($"{done}\n" + TrF($"This game's profile was replaced by the new one. If you had edited it, your copy is {keptProfile}, in Gyro4All\\profiles."), Severity.Success);
+            Say($"{done}\n" + TrF($"This game's profile was replaced by the new one. If you had edited it, your copy is {keptProfile}, in {profileFolder}."), Severity.Success);
     }
 
     /// <summary>With Gyro4All in the game: before, Install asks.</summary>
@@ -699,12 +706,12 @@ public sealed partial class MainWindow : Window
     void Play_Click(object? sender, RoutedEventArgs e)
     {
         if (Selected is not { } game) return;
-        if (Wine.Running && game.Launch.Length == 0)
+        if (Platform.NeedsLinuxLaunchOptions && game.Launch.Length == 0)
         {
-            Say(Tr("Start this game from its own launcher: from here it would run in the manager's Wine prefix, not in its own."), Severity.Warning);
+            Say(Tr("Start this game from its own launcher: it would not run in its own environment from here."), Severity.Warning);
             return;
         }
-        // The store's own link when there is one, else the exe from its own folder.
+        // The store's own link when there is one (steam://, heroic://, lutris: on Linux), else the exe from its own folder.
         if (game.Launch.Length > 0 ? Open(game.Launch) : Open(game.Exe, Path.GetDirectoryName(game.Exe)))
             Say(game.Installed ? TrF($"Starting {game.Name} with Gyro4All.") + PanelHint(game) : TrF($"Starting {game.Name} without Gyro4All (not installed)."));
     }
@@ -718,10 +725,22 @@ public sealed partial class MainWindow : Window
         await DoAsync(game, () => GameSettings.SetMenuKey(game, key), key.Length > 0 ? TrF($"{key} now opens the panel in {game.Name}.") : TrF($"No key opens the panel in {game.Name} now."));
     }
 
+    async void GyroLibSettings_Click(object? sender, RoutedEventArgs e)
+    {
+        if (Selected is not { } game) return;
+        if (!GameSettings.HasMenuKey(game)) { Say(NotYet("gyrolib.ini"), Severity.Warning); return; }
+        var form = new GyroLibForm(game);
+        var answer = await AskAsync(TrF($"Gyro settings: {game.Name}"), new ScrollViewer { Content = form, Width = 760, MaxHeight = 620 },
+            primary: Tr("Save"), secondary: Tr("Open the file"), check: form.Check);
+        if (answer == DialogResult.Secondary) { Open(Path.Combine(Installer.ModDir(game), "gyrolib.ini")); return; }
+        if (answer != DialogResult.Primary) return;
+        await DoAsync(game, form.Save, Tr("Saved. If the game is running, the settings that say so need a restart."));
+    }
+
     async void ModSettings_Click(object? sender, RoutedEventArgs e)
     {
         if (Selected is not { } game) return;
-        if (!GameSettings.HasModIni(game)) { Say(NotYet("Gyro4All.ini"), Severity.Warning); return; }
+        if (!game.Installed && !GameSettings.HasModIni(game)) { Say(NotYet("Gyro4All.ini"), Severity.Warning); return; }
         var form = new SettingsForm(game);
         var answer = await AskAsync(TrF($"Gyro4All settings: {game.Name}"), new ScrollViewer { Content = form, Width = 680 }, primary: Tr("Save"), secondary: Tr("Open the file"), check: form.Check);
         if (answer == DialogResult.Secondary) Open(Path.Combine(Installer.ModDir(game), "Gyro4All.ini"));
@@ -830,24 +849,58 @@ public sealed partial class MainWindow : Window
     {
         var (list, error) = (new StackPanel { Spacing = 6 }, ErrorText());
         var rows = new List<(Preset Preset, TextBox Name)>();
-        foreach (var preset in _settings.Presets)
+        var changed = false;
+
+        void AddRow(Preset preset)
         {
             var row = (Preset: preset, Name: PresetName(preset.Name));
+            var gyro = new Button { Content = Tr("Gyro...") };
+            AutomationProperties.SetName(gyro, $"{Tr("Gyro...")}: {preset.Name}");
+            var mod = new Button { Content = Tr("Mod...") };
+            AutomationProperties.SetName(mod, $"{Tr("Mod...")}: {preset.Name}");
             var delete = new Button { Content = Tr("Delete") };
             AutomationProperties.SetName(delete, $"{Tr("Delete")}: {preset.Name}");
-            Grid.SetColumn(delete, 1);
-            var line = new StackPanel { Spacing = 2, Children = { new Grid { ColumnSpacing = 8, ColumnDefinitions = new("*,Auto"), Children = { row.Name, delete } } } };
-            if (!Presets.Usable(DataDir.Root, preset)) line.Children.Add(new TextBlock { Classes = { "Dim" }, FontSize = 12, Text = Tr("Its files are missing: it can't be used.") });
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { gyro, mod, delete } };
+            Grid.SetColumn(buttons, 1);
+            var line = new StackPanel { Spacing = 2, Children = { new Grid { ColumnSpacing = 8, ColumnDefinitions = new("*,Auto"), Children = { row.Name, buttons } } } };
+            if (!Presets.Usable(DataDir.Root, preset))
+                line.Children.Add(new TextBlock { Classes = { "Dim" }, FontSize = 12, Text = Tr("Its files are missing: it can't be used.") });
+            gyro.Click += async (_, _) => await EditPresetGyroAsync(preset);
+            mod.Click += async (_, _) => await EditPresetModAsync(preset);
             delete.Click += (_, _) => { rows.Remove(row); list.Children.Remove(line); };
             rows.Add(row);
             list.Children.Add(line);
         }
+
+        foreach (var preset in _settings.Presets) AddRow(preset);
+        var add = new Button { Content = Tr("New preset...") };
+        add.Click += async (_, _) =>
+        {
+            var name = await PromptNewPresetNameAsync();
+            if (name is null) return;
+            try
+            {
+                var preset = Presets.CreateEmpty(_settings, DataDir.Root, name, Texts.Language);
+                changed = true;
+                AddRow(preset);
+                await OfferPresetEditorAsync(preset);
+            }
+            catch (Exception e) when (e is UserError or IOException or UnauthorizedAccessException)
+            {
+                await FailAsync(e as UserError ?? new UserError(e.Message, e is UnauthorizedAccessException));
+            }
+        };
         var content = new StackPanel
         {
             Spacing = 12, Width = 480, Margin = new(0, 0, 16, 0),
-            Children = { Paragraph(Tr("Change the names or delete presets, then press Save. Games where you already used one don't change.")), list, error },
+            Children = { Paragraph(Tr("Change the names or delete presets, then press Save. Games where you already used one don't change.")), list, add, error },
         };
-        if (await AskAsync(Tr("Manage presets"), new ScrollViewer { Content = content }, primary: Tr("Save"), check: Check) != DialogResult.Primary) return;
+        var answer = await AskAsync(Tr("Manage presets"), new ScrollViewer { Content = content }, primary: Tr("Save"), check: Check);
+        if (answer != DialogResult.Primary)
+        {
+            if (changed) ShowGame();
+            return;
+        }
         var kept = rows.Select(r => (r.Preset, r.Name.Text ?? "")).ToList();
         await DoAsync(game, () => Presets.Update(_settings, DataDir.Root, kept), Tr("Presets saved."));
 
@@ -855,6 +908,75 @@ public sealed partial class MainWindow : Window
         {
             SetOrHide(error, Presets.Problem(rows.Select(r => r.Name.Text ?? "")));
             return !error.IsVisible;
+        }
+    }
+
+    Task<DialogResult> AskInPresetAsync(string title, Control content, string primary = "", string secondary = "", string? close = null, Func<bool>? check = null) =>
+        PresetDialogs.ShowAsync(title, content, primary, secondary, close ?? Tr("Cancel"), check);
+
+    async Task<string?> PromptNewPresetNameAsync()
+    {
+        var (box, error) = (PresetName(""), ErrorText());
+        box.PlaceholderText = Tr("For example: gyro always on, sens 2.5");
+        box.AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(() => box.Focus());
+        var content = new StackPanel
+        {
+            Spacing = 12, Width = 480,
+            Children = { Paragraph(Tr("An empty preset starts with Gyro4All's default settings. Set its gyro and mod settings from its row.")), box, error },
+        };
+        if (await AskInPresetAsync(Tr("New preset"), content, primary: Tr("Create"), check: Check) != DialogResult.Primary) return null;
+        return box.Text ?? "";
+
+        bool Check()
+        {
+            SetOrHide(error, Presets.Problem([.. _settings.Presets.Select(p => p.Name), box.Text ?? ""]));
+            return !error.IsVisible;
+        }
+    }
+
+    async Task OfferPresetEditorAsync(Preset preset)
+    {
+        var answer = await AskInPresetAsync(TrF($"Preset {preset.Name} created"), Paragraph(Tr("Edit its settings now?")),
+            primary: Tr("Gyro settings"), secondary: Tr("Mod settings"), close: Tr("Later"));
+        if (answer == DialogResult.Primary) await EditPresetGyroAsync(preset);
+        else if (answer == DialogResult.Secondary) await EditPresetModAsync(preset);
+    }
+
+    async Task EditPresetGyroAsync(Preset preset)
+    {
+        var dir = Presets.DirOf(DataDir.Root, preset);
+        var form = new GyroLibForm(dir, Texts.Language);
+        var answer = await AskInPresetAsync(TrF($"Gyro settings: {preset.Name}"), new ScrollViewer { Content = form, Width = 760, MaxHeight = 620 },
+            primary: Tr("Save"), secondary: Tr("Open the file"), check: form.Check);
+        if (answer == DialogResult.Secondary) { Open(Path.Combine(dir, GyroLibIni.FileName)); return; }
+        if (answer != DialogResult.Primary) return;
+        try
+        {
+            await Task.Run(form.Save);
+            Say(TrF($"Gyro settings saved for preset {preset.Name}."), Severity.Success);
+        }
+        catch (Exception e) when (e is UserError or IOException or UnauthorizedAccessException)
+        {
+            await FailAsync(e as UserError ?? new UserError(e.Message, e is UnauthorizedAccessException));
+        }
+    }
+
+    async Task EditPresetModAsync(Preset preset)
+    {
+        var dir = Presets.DirOf(DataDir.Root, preset);
+        var form = new SettingsForm(dir);
+        var answer = await AskInPresetAsync(TrF($"Gyro4All settings: {preset.Name}"), new ScrollViewer { Content = form, Width = 680 },
+            primary: Tr("Save"), secondary: Tr("Open the file"), check: form.Check);
+        if (answer == DialogResult.Secondary) { Open(Path.Combine(dir, "Gyro4All.ini")); return; }
+        if (answer != DialogResult.Primary || form.Changes() is not { Count: > 0 } changes) return;
+        try
+        {
+            await Task.Run(() => GameSettings.SaveToDir(dir, changes));
+            Say(TrF($"Gyro4All settings saved for preset {preset.Name}."), Severity.Success);
+        }
+        catch (Exception e) when (e is UserError or IOException or UnauthorizedAccessException)
+        {
+            await FailAsync(e as UserError ?? new UserError(e.Message, e is UnauthorizedAccessException));
         }
     }
 
@@ -869,7 +991,7 @@ public sealed partial class MainWindow : Window
             primary: Tr("Open the form and show the zip"), secondary: Tr("Only show the zip"), close: Tr("Close"));
         if (answer == DialogResult.None) return;
         if (answer == DialogResult.Primary) Open(Report.BugUrl(game));
-        Process.Start("explorer.exe", $"/select,\"{zip}\"");
+        Platform.ShowInFileManager(zip);
     }
 
     void AskSupport_Click(object? sender, RoutedEventArgs e) { if (Selected is { } game) Open(Report.SupportUrl(game)); }
@@ -985,7 +1107,10 @@ public sealed partial class MainWindow : Window
             download.Token.ThrowIfCancellationRequested();
             UpdateCancel.IsVisible = false;  // the files' swap isn't left half done
             await Task.Run(() => SelfUpdate.Apply(zip, Root));
-            Process.Start(new ProcessStartInfo(Path.Combine(Root, SelfUpdate.ExeName)) { UseShellExecute = true });
+            var exe = Path.Combine(Root, SelfUpdate.ExeName);
+            if (OperatingSystem.IsLinux() && File.Exists(exe))
+                File.SetUnixFileMode(exe, File.GetUnixFileMode(exe) | UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
+            Process.Start(new ProcessStartInfo(exe) { UseShellExecute = Platform.IsWindows });
             Close();
         }
         catch (OperationCanceledException) { Say(Tr("Update canceled: nothing was changed.")); }
@@ -1002,6 +1127,81 @@ public sealed partial class MainWindow : Window
             UpdateBar.IsClosable = true;
             _download = null;
         }
+    }
+
+    // ---- Linux Vulkan overlay layer -------------------------------------------------------------------------------
+
+    void ShowLinuxOverlayStatus()
+    {
+        if (!Platform.IsLinux) return;
+        VulkanLayerMenuItem.IsVisible = true;
+        var status = LinuxOverlay.Check(Payload);
+        var needed = status is LayerStatus.NotInstalled or LayerStatus.Outdated;
+        LayerBar.IsOpen = needed;
+        if (!needed) return;
+        LayerBar.Severity = Severity.Informational;
+        LayerBar.Title = status == LayerStatus.Outdated ? Tr("The Vulkan overlay layer is outdated") : Tr("The Vulkan overlay layer isn't installed");
+        LayerBar.Message = Tr("Install it to see Gyro4All's settings panel inside Vulkan games on Linux.");
+        LayerActionButton.Content = status == LayerStatus.Outdated ? Tr("Update the layer") : Tr("Install the layer");
+    }
+
+    async void LayerAction_Click(object? sender, RoutedEventArgs e)
+    {
+        var status = LinuxOverlay.Check(Payload);
+        if (status == LayerStatus.Unavailable)
+        {
+            Say(Tr("The layer files are missing from the manager's payload."), Severity.Warning);
+            return;
+        }
+        await ChangeLayerAsync(status != LayerStatus.Installed);
+    }
+
+    async Task ChangeLayerAsync(bool install)
+    {
+        try
+        {
+            await Task.Run(() =>
+            {
+                if (install) LinuxOverlay.Install(Payload);
+                else LinuxOverlay.Remove();
+            });
+            ShowLinuxOverlayStatus();
+            Say(install ? Tr("Vulkan overlay layer installed.") : Tr("Vulkan overlay layer removed."), Severity.Success);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            await FailAsync(new UserError(TrF($"The Vulkan overlay layer could not be changed: {e.Message}"), e is UnauthorizedAccessException));
+        }
+    }
+
+    async void VulkanLayer_Click(object? sender, RoutedEventArgs e)
+    {
+        var status = LinuxOverlay.Check(Payload);
+        var statusText = status switch
+        {
+            LayerStatus.Installed => Tr("Installed"),
+            LayerStatus.Outdated => Tr("Outdated"),
+            LayerStatus.NotInstalled => Tr("Not installed"),
+            _ => Tr("Unavailable"),
+        };
+        var content = new StackPanel
+        {
+            Spacing = 12, Width = 560,
+            Children =
+            {
+                Paragraph(Tr("The Vulkan overlay layer draws Gyro4All's settings panel inside Vulkan games on Linux, without a separate window.")),
+                Paragraph(TrF($"Status: {statusText}")),
+                Paragraph($"{Tr("Manifest:")} {LinuxOverlay.ManifestPath()}\n{Tr("Layer library:")} {LinuxOverlay.Lib64Path()}"),
+            },
+        };
+        if (status == LayerStatus.Unavailable)
+            content.Children.Add(Paragraph(Tr("The layer files are missing from the manager's payload.")));
+        var primary = status is LayerStatus.NotInstalled or LayerStatus.Outdated
+            ? status == LayerStatus.Outdated ? Tr("Update the layer") : Tr("Install the layer") : "";
+        var secondary = status == LayerStatus.Installed ? Tr("Remove the layer") : "";
+        var answer = await AskAsync(Tr("Vulkan overlay layer"), content, primary: primary, secondary: secondary, close: Tr("Close"));
+        if (answer == DialogResult.Primary) await ChangeLayerAsync(true);
+        else if (answer == DialogResult.Secondary) await ChangeLayerAsync(false);
     }
 
     // ---- Helpers --------------------------------------------------------------------------------------------------
@@ -1040,7 +1240,7 @@ public sealed partial class MainWindow : Window
     {
         Log.Write($"error: {error.Message}");
         Say(error.Message, Severity.Error);
-        if (!error.NeedsAdmin || Environment.IsPrivilegedProcess || Wine.Running) return;  // Wine has no administrator to ask
+        if (!error.NeedsAdmin || Environment.IsPrivilegedProcess || Platform.NeedsLinuxLaunchOptions) return;  // Linux and Wine have no administrator prompt
         if (!await ConfirmAsync(Tr("Windows refused the change"), error.Message, Tr("Restart the manager as administrator"))) return;
         try
         {
@@ -1092,19 +1292,12 @@ public sealed partial class MainWindow : Window
         return picked.Count > 0 ? picked[0].TryGetLocalPath() : null;
     }
 
-    /// <summary>Opens a file, folder or link with Windows' own program for it.</summary>
+    /// <summary>Opens a file, folder or link with the desktop's own program for it.</summary>
     bool Open(string target, string? workingDir = null)
     {
-        try
-        {
-            Process.Start(new ProcessStartInfo(target) { UseShellExecute = true, WorkingDirectory = workingDir ?? "" });
-            return true;
-        }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or FileNotFoundException)
-        {
-            Say(TrF($"Could not open {target}: {e.Message}"), Severity.Error);
-            return false;
-        }
+        if (Platform.Open(target, workingDir)) return true;
+        Say(TrF($"Could not open {target}."), Severity.Error);
+        return false;
     }
 
     void Link_Click(object? sender, RoutedEventArgs e) => Open((string)((MenuItem)sender!).Tag!);

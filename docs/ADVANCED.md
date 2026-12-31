@@ -32,7 +32,7 @@ This page is for the curious, for adding support for a new game, and for develop
 - **One module per engine:** an engine-neutral core plus one module per game engine, picked at startup. The log's
   `engine:` line says which; `Engine=Unreal` or `Engine=RE` in `Gyro4All.ini` forces one. Unreal Engine 4/5, Capcom's RE
   Engine (since 1.0) and more engines since, among them Piranha Bytes' Genome (ELEX, ELEX II, Risen 3, Risen). The list
-  is in [GAMES](https://gfgerard.github.io/Gyro4All/GAMES.html).
+  is in [GAMES](GAMES.md).
 - **No per-game byte patterns:** in Unreal games, the engine's object list (`GUObjectArray`), its name table
   (`FNamePool`) and its reflection layout (`UStruct`/`FProperty`) are found at runtime by their shape and checked against
   known engine classes. This works on monolithic and modular builds (one DLL per engine module). In RE Engine games, the
@@ -116,6 +116,20 @@ It doesn't change Steam Input's own mouse output (the "Steam Input mouse" row): 
   - It follows the language picked in GyroLib's panel (English, French, German, Spanish, Italian, Portuguese, Russian
     or Simplified Chinese).
   - The same window appears in the panel of non-DX12 games.
+- **Overlay mode** (`OverlayMode=` in `Gyro4All.ini`: `auto`, `layer`, `window`, `hook`, or `off`; default `auto`):
+  - Under Wine/Proton, `auto` uses the native Linux Vulkan implicit overlay layer (`VK_LAYER_GYRO4ALL_overlay`,
+    `libgyro4all_vk_layer.so`) so no in-game graphics hooks are installed. Gyro4All writes ImGui draw lists to a
+    file-backed shared-memory region discovered by the layer in `vkQueuePresentKHR`. Set `DISABLE_GYRO4ALL_OVERLAY=1`
+    in the game's environment to bypass the layer. If the layer is not active after 2 seconds, `auto` falls back to a
+    standalone Win32 layered overlay window (and switches back if the layer later appears).
+  - On Windows, `auto` uses the graphics hooks above and falls back to the standalone Win32 layered overlay window if
+    no swapchain is captured after 5 seconds or the hook renderer fails.
+  - `layer`, `window`, `hook`, and `off` force one backend or disable the overlay completely.
+- **Gyro4All Manager (Linux & Windows):** `Gyro4AllManager` has a native Linux build (`net10.0`, `linux-x64`) that
+  discovers Steam, Heroic, Lutris, Bottles (native and Flatpak), and custom folders, and can install/update/remove the
+  Linux Vulkan overlay layer. It also includes a full `gyrolib.ini` (`schema=0.2.0`) and preset editor (activator
+  buttons, triggers, touchpad/stick/grip touch, per-view overrides with inheritance, curves, flick stick, calibration,
+  and inline `Gyro4All.ini` profile triggers) that works before a game's first launch.
 
 **What Gyro4All adds to GyroLib's features.** Some GyroLib features need the mod to hook the game in a specific way.
 Gyro4All provides:
@@ -371,7 +385,7 @@ Buttons are named as for the sensitivity profiles (`LT`, `R3`, `Y`... or `L2`, `
 Tested with a DualSense over USB and Bluetooth, and a Nintendo Switch Pro Controller.
 
 - **Windows 10/11, 64-bit.** 32-bit games use the x86 release (`Gyro4All-v<version>-x86.zip`);
-  [GAMES](https://gfgerard.github.io/Gyro4All/GAMES.html) says which games are 32-bit.
+  [GAMES](GAMES.md) says which games are 32-bit.
 - **Settings panel:** DirectX 12 and 11; DirectX 10 and 9 are new and not verified yet. Without a panel the gyro still
   works: edit `gyrolib.ini` instead.
 - **Single-player / offline games without anti-cheat only.** Do not use Gyro4All with EasyAntiCheat, BattlEye or any
@@ -379,7 +393,7 @@ Tested with a DualSense over USB and Bluetooth, and a Nintendo Switch Pro Contro
 - **Unreal Engine 4 and 5:** both property systems are detected at runtime: `FField` (UE 4.25+, UE 5) and the older
   `UProperty` objects (tested with Life is Strange Remastered).
 - **RE Engine:** type database versions 69, 70, 71, 81, 82 and 83. The camera code is per game: only the RE Engine
-  games in [GAMES](https://gfgerard.github.io/Gyro4All/GAMES.html) have it.
+  games in [GAMES](GAMES.md) have it.
 - **`winmm.dll` or `version.dll`:** Gyro4All ships as `winmm.dll`, which more games import than `version.dll`. If the
   game already has a `winmm.dll` proxy from another mod, or Gyro4All doesn't load (no log), rename it to `version.dll`:
   the same DLL works under both names. The installer refuses to overwrite a foreign proxy.
@@ -389,7 +403,7 @@ Tested with a DualSense over USB and Bluetooth, and a Nintendo Switch Pro Contro
 
 ### Technical notes on some games
 
-The full list of tested games, with install notes, is in [GAMES](https://gfgerard.github.io/Gyro4All/GAMES.html).
+The full list of tested games, with install notes, is in [GAMES](GAMES.md).
 
 | Game | Engine | Profile needed | Notes |
 |---|---|---|---|

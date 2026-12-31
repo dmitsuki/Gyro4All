@@ -40,7 +40,10 @@ public static class Texts
     public static string TrF(FormattableString english) => string.Format(CultureInfo.InvariantCulture, Tr(english.Format), english.GetArguments());
 
     /// <summary>The saved language, else that of Windows, else English.</summary>
-    public static string Choose(string saved) => Languages.Any(l => l.Code == saved) ? saved : FromWindows(GetUserDefaultUILanguage());
+    public static string Choose(string saved) =>
+        Languages.Any(l => l.Code == saved) ? saved
+        : Platform.IsLinux ? Platform.FromPosixLocale(Platform.SystemPosixLocale())
+        : FromWindows(GetUserDefaultUILanguage());
 
     /// <summary>As windows_language() in src/core/host.cpp. Not from .NET's cultures: the manager runs without them (InvariantGlobalization).</summary>
     public static string FromWindows(ushort language) => (language & 0x3FF) switch

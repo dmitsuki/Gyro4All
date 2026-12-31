@@ -22,17 +22,39 @@ if [ -z "${CMAKE:-}" ]; then
   fi
 fi
 SRC="$ROOT/src"
-case "${ARCH:-x64}" in
-  x64) B="$ROOT/build/Gyro4All"; PLATFORM=x64; PREFIX="$(cygpath -w "$GYROLIB_SDK")" ;;
-  x86) B="$ROOT/build/Gyro4All-x86"; PLATFORM=Win32
-       [ -f "$GYROLIB_SDK_X86/bin/gyrolib.dll" ] || { echo "no Win32 GyroLib SDK: run tools/build-gyrolib-x86.sh first"; exit 1; }
-       PREFIX="$(cygpath -w "$GYROLIB_SDK_X86");$(cygpath -w "$GYROLIB_SDK_X86/third_party/SDL3")" ;;
-  *) echo "ARCH=${ARCH}: x64 or x86"; exit 1 ;;
-esac
 DIAG=OFF
-if [ "${ARCH:-x64}" = x86 ] && [ "${FC3_DIAG:-0}" = 1 ]; then B="$B-fc3diag"; DIAG=ON; fi
-# A new GyroLib, or a cache configured from another source folder (an older layout, or a copied checkout): reconfigure.
-if ! grep -q "$GYROLIB_NAME/" "$B/CMakeCache.txt" 2>/dev/null ||
-   ! grep -qiF "CMAKE_HOME_DIRECTORY:INTERNAL=$(cygpath -m "$SRC")" "$B/CMakeCache.txt" 2>/dev/null; then rm -rf "$B"; fi
-"$CMAKE" -S "$SRC" -B "$B" -A "$PLATFORM" "-DCMAKE_PREFIX_PATH=$PREFIX" "-DGYRO4ALL_FC3_DIAG=$DIAG" >/dev/null
-"$CMAKE" --build "$B" --config Release 2>&1 | grep -E "error|warning C|-> " | sed -E 's/\[C:.*\]//'
+if [ "${ARCH:-x64}" = x86 ] && [ "${FC3_DIAG:-0}" = 1 ]; then DIAG=ON; fi
+if [ "$(uname -s)" = "Linux" ]; then
+  TOOLCHAIN="$ROOT/tools/cmake/clang-cl-xwin.cmake"
+  case "${ARCH:-x64}" in
+    x64) B="$ROOT/build/Gyro4All"; XWIN_ARCH=x86_64; PREFIX="$GYROLIB_SDK" ;;
+    x86) B="$ROOT/build/Gyro4All-x86"; XWIN_ARCH=x86
+         [ -f "$GYROLIB_SDK_X86/bin/gyrolib.dll" ] || { echo "no Win32 GyroLib SDK: run tools/build-gyrolib-x86.sh first"; exit 1; }
+         PREFIX="$GYROLIB_SDK_X86;$GYROLIB_SDK_X86/third_party/SDL3" ;;
+    *) echo "ARCH=${ARCH}: x64 or x86"; exit 1 ;;
+  esac
+  if [ "$DIAG" = ON ]; then B="$B-fc3diag"; fi
+  if ! grep -q "$GYROLIB_NAME/" "$B/CMakeCache.txt" 2>/dev/null ||
+     ! grep -qF "CMAKE_HOME_DIRECTORY:INTERNAL=$SRC" "$B/CMakeCache.txt" 2>/dev/null; then rm -rf "$B"; fi
+  "$CMAKE" -S "$SRC" -B "$B" -G Ninja \
+      "-DCMAKE_TOOLCHAIN_FILE=$TOOLCHAIN" \
+      "-DGYRO4ALL_XWIN_ARCH=$XWIN_ARCH" \
+      -DCMAKE_BUILD_TYPE=Release \
+      "-DCMAKE_PREFIX_PATH=$PREFIX" \
+      "-DGYRO4ALL_FC3_DIAG=$DIAG"
+  "$CMAKE" --build "$B"
+else
+  case "${ARCH:-x64}" in
+    x64) B="$ROOT/build/Gyro4All"; PLATFORM=x64; PREFIX="$(cygpath -w "$GYROLIB_SDK")" ;;
+    x86) B="$ROOT/build/Gyro4All-x86"; PLATFORM=Win32
+         [ -f "$GYROLIB_SDK_X86/bin/gyrolib.dll" ] || { echo "no Win32 GyroLib SDK: run tools/build-gyrolib-x86.sh first"; exit 1; }
+         PREFIX="$(cygpath -w "$GYROLIB_SDK_X86");$(cygpath -w "$GYROLIB_SDK_X86/third_party/SDL3")" ;;
+    *) echo "ARCH=${ARCH}: x64 or x86"; exit 1 ;;
+  esac
+  if [ "$DIAG" = ON ]; then B="$B-fc3diag"; fi
+  # A new GyroLib, or a cache configured from another source folder (an older layout, or a copied checkout): reconfigure.
+  if ! grep -q "$GYROLIB_NAME/" "$B/CMakeCache.txt" 2>/dev/null ||
+     ! grep -qiF "CMAKE_HOME_DIRECTORY:INTERNAL=$(cygpath -m "$SRC")" "$B/CMakeCache.txt" 2>/dev/null; then rm -rf "$B"; fi
+  "$CMAKE" -S "$SRC" -B "$B" -A "$PLATFORM" "-DCMAKE_PREFIX_PATH=$PREFIX" "-DGYRO4ALL_FC3_DIAG=$DIAG" >/dev/null
+  "$CMAKE" --build "$B" --config Release 2>&1 | grep -E "error|warning C|-> " | sed -E 's/\[C:.*\]//'
+fi

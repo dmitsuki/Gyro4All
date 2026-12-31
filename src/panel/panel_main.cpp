@@ -54,8 +54,11 @@ namespace {
 g4a_log_fn g_log = nullptr;
 gl_context* g_ctx = nullptr;  // owner thread only
 ImGuiContext* g_imgui = nullptr;  // DX12's render worker must select this before calling its renderer backend
+enum class Backend { Hook, Shm, Window };
+
 gl_panel* g_panel = nullptr;  // GyroLib's static panel (not in a DX12 game: its DX12 frontend draws GyroLib's UI)
 bool g_dx12 = false;          // DX12 game: this DLL draws only the Gyro4All window, rendered through dx12_present
+Backend g_backend = Backend::Hook;
 HWND g_hwnd = nullptr;
 
 std::atomic<bool> g_open{false};    // the panel's ImGui frames are running (set and cleared on the owner thread)
@@ -128,7 +131,8 @@ void feed_gamepad(ImGuiIO& io, const g4a_gamepad* pad) {
 // reads the physical buttons: swapped when the user swapped them in Windows.
 void poll_mouse_buttons(ImGuiIO& io) {
     const HWND foreground = GetForegroundWindow();
-    if (!foreground || GetAncestor(g_hwnd, GA_ROOT) != foreground) return;
+    const HWND ovl = window::overlay_hwnd();
+    if (!foreground || (GetAncestor(g_hwnd, GA_ROOT) != foreground && !(ovl && foreground == ovl))) return;
     const bool swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
     const int keys[5] = {swapped ? VK_RBUTTON : VK_LBUTTON, swapped ? VK_LBUTTON : VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1,
                          VK_XBUTTON2};
@@ -212,13 +216,27 @@ void stop_frames(const char* why) {
     g_capture = 0;
     g_claims_mouse = false;
     g_claims_keyboard = false;
+    if (g_backend == Backend::Shm) shm::set_hidden();
+    else if (g_backend == Backend::Window) window::hide();
     log("panel closed (%s)", why);
+}
+
+void force_recreate_textures() {
+    ImGuiPlatformIO& pio = ImGui::GetPlatformIO();
+    for (ImTextureData* tex : pio.Textures) {
+        if (tex && tex->Pixels != nullptr) tex->SetStatus(ImTextureStatus_WantCreate);
+    }
 }
 
 int32_t api_create(gl_context* ctx, void* hwnd, g4a_log_fn log_fn, const g4a_settings* settings, uint32_t flags) {
     if (g_panel || g_dx12) return G4A_OK;
     g_log = log_fn;
     g_dx12 = (flags & G4A_CREATE_DX12) != 0;
+    const bool want_shm = (flags & G4A_CREATE_SHM) != 0;
+    const bool want_window = (flags & G4A_CREATE_WINDOW) != 0;
+    if (want_shm) g_backend = Backend::Shm;
+    else if (want_window) g_backend = Backend::Window;
+    else g_backend = Backend::Hook;
     if (!ctx || !hwnd) return G4A_FAILED;
     Lock lock;
     if (!ImGui::DebugCheckVersionAndDataLayout(IMGUI_VERSION, sizeof(ImGuiIO), sizeof(ImGuiStyle), sizeof(ImVec2),
@@ -239,6 +257,8 @@ int32_t api_create(gl_context* ctx, void* hwnd, g4a_log_fn log_fn, const g4a_set
     gl_panel_add_fonts();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad |
                       ImGuiConfigFlags_NoMouseCursorChange;
+    if (g_backend == Backend::Shm || g_backend == Backend::Window)
+        io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
     ImGui::StyleColorsDark();
     if (!ImGui_ImplWin32_Init(hwnd)) {
         log("ImGui's Win32 backend did not start on window %p; panel disabled", hwnd);
@@ -252,16 +272,37 @@ int32_t api_create(gl_context* ctx, void* hwnd, g4a_log_fn log_fn, const g4a_set
         log("Gyro4All settings window ready (ImGui %s, DX12) on window %p", IMGUI_VERSION, hwnd);
         return G4A_OK;
     }
+    if (g_backend == Backend::Shm) {
+        if (!shm::init(nullptr)) {
+            log("SHM overlay init failed; panel disabled");
+            ImGui_ImplWin32_Shutdown();
+            ImGui::DestroyContext();
+            return G4A_FAILED;
+        }
+        renderer_ready(shm::layer_active());
+    } else if (g_backend == Backend::Window) {
+        if (!window::init(static_cast<HWND>(hwnd))) {
+            log("standalone overlay window init failed; panel disabled");
+            ImGui_ImplWin32_Shutdown();
+            ImGui::DestroyContext();
+            return G4A_FAILED;
+        }
+        renderer_ready(true);
+        present_seen();
+    }
     g_panel = gl_panel_create(ctx, nullptr);
     if (!g_panel) {
         log("gl_panel_create failed; panel disabled");
+        if (g_backend == Backend::Shm) shm::shutdown();
+        else if (g_backend == Backend::Window) window::shutdown();
         ImGui_ImplWin32_Shutdown();
         ImGui::DestroyContext();
         return G4A_FAILED;
     }
     g_ctx = ctx;
     g_hwnd = static_cast<HWND>(hwnd);
-    log("GyroLib's static panel ready (ImGui %s) on window %p", IMGUI_VERSION, hwnd);
+    log("GyroLib's static panel ready (ImGui %s, %s) on window %p", IMGUI_VERSION,
+        g_backend == Backend::Shm ? "SHM Vulkan layer" : g_backend == Backend::Window ? "overlay window" : "hook", hwnd);
     return G4A_OK;
 }
 
@@ -278,6 +319,7 @@ int32_t api_set_window(void* hwnd) {
     }
     log("the panel's input moves from window %p to window %p", static_cast<void*>(g_hwnd), hwnd);
     g_hwnd = static_cast<HWND>(hwnd);
+    window::set_game_window(g_hwnd);
     return G4A_OK;
 }
 
@@ -289,6 +331,13 @@ int32_t api_function_key(uint32_t number, uint32_t pressed, uint32_t repeat) {
 
 int32_t api_frame(const g4a_gamepad* pad) {
     if (!g_panel && !g_dx12) return G4A_UNAVAILABLE;
+    // Keep zero-hook backends' liveness/heartbeat current even while the panel is closed (overlay::available()).
+    if (g_backend == Backend::Shm) {
+        renderer_ready(shm::layer_active());
+    } else if (g_backend == Backend::Window && window::ready()) {
+        renderer_ready(true);
+        present_seen();
+    }
     // The frames run while GyroLib's panel is open, or on their own while the Gyro4All window is expanded (winmm.dll
     // closed GyroLib's panel for it, see settings_event).
     const bool gyrolib_open = gl_panel_open(g_ctx) != 0;
@@ -352,6 +401,8 @@ int32_t api_frame(const g4a_gamepad* pad) {
         g_capture = 0;
         g_claims_mouse = false;
         g_claims_keyboard = false;
+        if (g_backend == Backend::Shm) shm::set_hidden();
+        else if (g_backend == Backend::Window) window::hide();
         log("panel closed (Escape)");
         return G4A_OK;
     }
@@ -377,6 +428,8 @@ int32_t api_frame(const g4a_gamepad* pad) {
     // Next to GyroLib's panel, or alone while expanded (DX12 games: the only window here).
     settings_ui::draw(dpi ? float(dpi) / 96.0f : 1.0f, gyrolib_open);
     ImGui::Render();
+    if (g_backend == Backend::Shm) shm::publish(ImGui::GetDrawData());
+    else if (g_backend == Backend::Window) window::submit(ImGui::GetDrawData());
     log_input_state(io, pad, now - g_opened_at);
     g_has_frame = true;
     g_capture = G4A_CAPTURE_MOUSE | G4A_CAPTURE_KEYBOARD | G4A_CAPTURE_GAMEPAD;
@@ -533,13 +586,50 @@ int32_t api_close_settings(void) {
     return G4A_OK;
 }
 
+uint32_t api_shm_layer_active(void) { return shm::layer_active() ? 1u : 0u; }
+
+int32_t api_switch_backend(uint32_t flags) {
+    if (!g_panel && !g_dx12) return G4A_UNAVAILABLE;
+    const Backend target = (flags & G4A_CREATE_SHM) ? Backend::Shm
+                         : (flags & G4A_CREATE_WINDOW) ? Backend::Window
+                         : Backend::Hook;
+    if (target == Backend::Hook) return G4A_UNAVAILABLE;
+    Lock lock;
+    if (g_backend == target) return G4A_OK;
+    if (g_backend == Backend::Shm) shm::set_hidden();
+    else if (g_backend == Backend::Window) window::hide();
+
+    if (target == Backend::Shm) {
+        if (!shm::ready() && !shm::init(nullptr)) return G4A_FAILED;
+        g_backend = Backend::Shm;
+        backbuffer_size(0, 0, false);
+        renderer_ready(shm::layer_active());
+    } else {
+        if (!window::ready() && !window::init(g_hwnd)) return G4A_FAILED;
+        g_backend = Backend::Window;
+        backbuffer_size(0, 0, false);
+        renderer_ready(true);
+        present_seen();
+    }
+    ImGui::GetIO().BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+    force_recreate_textures();
+    log("switched overlay backend to %s", target == Backend::Shm ? "SHM Vulkan layer" : "standalone overlay window");
+    return G4A_OK;
+}
+
+void api_shutdown(void) {
+    window::shutdown();
+    shm::shutdown();
+    renderer_ready(false);
+}
+
 const g4a_api kApi = {
     sizeof(g4a_api),      G4A_ABI_VERSION,        &api_create,      &api_function_key,     &api_frame,
     &api_window_message,  &api_capture,           &api_ready,       &api_dxgi_present,     &api_dxgi_before_resize,
     &api_dx9_present,     &api_dx9_before_reset,  &api_vk_present,  &api_vk_swapchain_destroyed,
     &api_vk_device_destroyed, &api_gl_present,   &api_set_window,  &api_dx12_present,     &api_dx12_before_resize,
     &api_dx12_lost,       &api_toggle_expanded,   &api_settings_event, &api_settings_expanded,
-    &api_close_settings,
+    &api_close_settings,  &api_shm_layer_active,  &api_switch_backend, &api_shutdown,
 };
 
 }  // namespace
@@ -568,6 +658,19 @@ void backbuffer_size(uint32_t width, uint32_t height, bool framebuffer_scale) {
     g_bb_width = width;
     g_bb_height = height;
     g_bb_scale = framebuffer_scale;
+}
+
+uint32_t window_message_from_overlay(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (!g_open) return 0;
+    if ((msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) && !(lp & (1ll << 30))) {
+        const uint32_t key = g_ctx ? gl_get_menu_key(g_ctx) : 0;
+        const UINT menu_vk = (key >= 1 && key <= 24) ? UINT(VK_F1 + key - 1) : 0;
+        if (wp == VK_ESCAPE || (menu_vk && wp == menu_vk)) {
+            g_escape = true;
+            return G4A_CAPTURE_KEYBOARD;
+        }
+    }
+    return api_window_message(hwnd, msg, uint64_t(wp), int64_t(lp));
 }
 
 }  // namespace g4a

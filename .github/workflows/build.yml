@@ -63,3 +63,54 @@ jobs:
             build/release/*.zip
             build/release/SHA256SUMS.txt
           if-no-files-found: error
+
+  build-linux:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Install Vulkan layer build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y vulkan-headers glslang-tools ninja-build cmake g++
+
+      - name: Build Vulkan overlay layer
+        run: bash tools/build-vk-layer.sh
+
+      - name: Test manager
+        run: dotnet test tests/manager/ManagerTests.csproj --nologo -v quiet
+
+      - name: Publish manager (Linux)
+        run: |
+          rm -rf build/manager/publish-linux
+          dotnet publish src/manager/Gyro4AllManager.csproj -c Release -r linux-x64 -o build/manager/publish-linux --nologo -v quiet
+          chmod +x build/manager/publish-linux/Gyro4AllManager
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: gyro4all-release
+          path: build/release
+
+      - name: Package manager (Linux)
+        env:
+          RELEASE_NAME: ${{ inputs.release_name }}
+        run: |
+          [ -n "$RELEASE_NAME" ] || unset RELEASE_NAME
+          bash tools/package-manager.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gyro4all-release-linux
+          path: |
+            build/release/*-manager-linux.tar.gz
+            build/release/SHA256SUMS.txt
+          if-no-files-found: error

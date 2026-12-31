@@ -1,14 +1,14 @@
 # <img src="logo.png" alt="Gyro4All logo" width="64px" />Gyro4All
 
-*Formerly [GyroUE](https://github.com/gfgerard/GyroUE).*
+*Fork of [gfgerard/Gyro4All](https://github.com/gfgerard/Gyro4All) (formerly [GyroUE](https://github.com/gfgerard/GyroUE)).*
 
 ## Introduction
 The purpose of this project is to provide a mod that natively enables gyro in games developed with 
 (almost) any engine.
 
 > [!NOTE]
-> Tested on the [list of supported games](https://gfgerard.github.io/Gyro4All/GAMES.html); other games often work too (especially Unreal Engine ones).
-> Feel free to [suggest other games](https://github.com/gfgerard/Gyro4All/issues/new?template=game_support.md) to be supported (or add support yourself and make a pull request).
+> Tested on the [list of supported games](docs/GAMES.md); other games often work too (especially Unreal Engine ones).
+> Feel free to [suggest other games](https://github.com/dmitsuki/Gyro4All/issues/new?template=game_support.md) to be supported (or add support yourself and make a pull request).
 > Bugs and crashes are possible. **Offline single-player games only**: never use it in online, anti-cheat protected
 > games.
 
@@ -33,7 +33,7 @@ The purpose of this project is to provide a mod that natively enables gyro in ga
 - [Installation / uninstall / update](#installation--uninstall--update)
 - [Using it](#using-it)
 - [Controllers the game doesn't support (universal controller support)](#controllers-the-game-doesnt-support)
-- [Supported games](https://gfgerard.github.io/Gyro4All/GAMES.html): tested games and the ones we want to support next
+- [Supported games](docs/GAMES.md): tested games and the ones we want to support next
 - [Current scope](#current-scope): what Gyro4All does and doesn't do (yet)
 
 More:
@@ -44,21 +44,32 @@ More:
 
 **What you need**
 
-- Windows 10/11 64-bit.
+- Windows 10/11 64-bit, or Linux 64-bit (games run through Proton or Wine).
 - A controller with a gyro supported by SDL3 preferably or Steam Input. Tested with a **DualSense over USB/BT, Nintendo Switch Pro controller**.
 - Close other controller tools while playing (**DS4Windows, DSX, reWASD**). You can use Steam Input 
   if you want but the mod should take care of input in any game automatically.
 
 
-## SteamOS / Linux Support 
-- Not developed with Linux support in mind. Relies completely on Proton and Wine.
-- Some features are expected to not work or fail depending on the game.
+## SteamOS / Linux Support
+
+- Games still run through Proton or Wine (some features may still vary by game).
+- **Native Linux Manager (experimental):** `Gyro4All-vX.Y.Z-manager-linux.tar.gz` ships a native 64-bit Linux
+  `Gyro4AllManager` (`net10.0`). Extract it anywhere outside a game folder and run `./Gyro4AllManager`. It discovers
+  **Steam**, **Heroic**, **Lutris**, **Bottles** (native and Flatpak), and custom folders, installs/updates/removes
+  the Linux Vulkan overlay layer, and edits `gyrolib.ini` (including activator buttons and per-view overrides) before a
+  game's first launch. Running `Gyro4AllManager.exe` under Proton (via *Games → Add a Non-Steam Game*) also remains
+  supported; Linux files are visible under `Z:`.
+- **Two-tier zero-hook in-game overlay (experimental):** Under Wine/Proton, `OverlayMode=auto` (default in
+  `Gyro4All.ini`) avoids in-game graphics hooks:
+  1. **Vulkan implicit layer** (`VK_LAYER_GYRO4ALL_overlay` / `libgyro4all_vk_layer.so`): draws the `F10` panel in
+     `vkQueuePresentKHR` beneath VKD3D-Proton/DXVK (install/update/remove it from the Linux Manager). Set
+     `DISABLE_GYRO4ALL_OVERLAY=1` in the game's environment to bypass the layer.
+  2. **Standalone overlay window fallback** (`OverlayMode=window`): if the Vulkan layer is not active after 2 seconds,
+     `auto` falls back to a standalone Win32 layered popup window (and switches back if the layer later becomes active).
+  - Live in-game verification of the native Linux Manager, Vulkan overlay layer, and standalone overlay window across
+    Proton, Wayland, X11, and Gamescope is still in progress.
 - Start the game with these Steam launch options (DualSense, Steam Deck and Steam Controller):<br/>
   In *Game → Properties → Launch Options*, paste `PROTON_ENABLE_HIDRAW=1 SDL_GAMECONTROLLER_IGNORE_DEVICES= WINEDLLOVERRIDES="winmm=n,b" %command%` (if you installed Gyro4All as `version.dll`, use `version=n,b` instead)
-
-- Gyro4All Manager also runs under Proton: in Steam's desktop mode, *Games → Add a Non-Steam Game*, choose `Gyro4AllManager.exe`, then
-  force a Proton version in its *Properties → Compatibility*. It finds the games of your Steam libraries and shows the launch options
-  that each one needs, to paste in Steam. For games of other launchers, press **+** and add their folder (your Linux files are in `Z:`).
 
 ### Steam Deck & Steam family of controllers (2015/2026)
 
@@ -76,23 +87,29 @@ More:
 
 #### The easy way: Gyro4All Manager (new)
 
-`Gyro4All-vX.Y.Z-manager.zip`, on the same [Releases](https://github.com/gfgerard/Gyro4All/releases) page, holds
-**`Gyro4AllManager.exe`**: a window that finds your games and installs, updates or removes Gyro4All in each of them, in the
-right folder and under the right name. It needs nothing else installed (64-bit Windows 10 1809 or later).
+`Gyro4All-vX.Y.Z-manager.zip` (64-bit Windows 10 1809 or later, **`Gyro4AllManager.exe`**) and
+`Gyro4All-vX.Y.Z-manager-linux.tar.gz` (64-bit Linux, **`Gyro4AllManager`**), on the same
+[Releases](https://github.com/dmitsuki/Gyro4All/releases) page, find your games and install, update or remove
+Gyro4All in each of them, in the right folder and under the right name. Neither needs anything else installed.
 
-1. Extract the zip anywhere **except a game's folder** and start `Gyro4AllManager.exe`.
+1. Extract the archive anywhere **except a game's folder** and start `Gyro4AllManager.exe` (or `./Gyro4AllManager` on Linux).
 2. Select a game and press **Install**, then **Play**. `F10` opens the settings panel in the game.
 
-- **Games:** it lists the ones from Steam, Epic, GOG, the Xbox app, EA, Ubisoft and Rockstar. For any other, press **+** and add
-  the folder where your games are, or one game's exe. Type in the box above the list to filter it by name.
+- **Games:** on Windows it lists Steam, Epic, GOG, the Xbox app, EA, Ubisoft and Rockstar; on Linux it lists Steam,
+  Heroic, Lutris and Bottles (native and Flatpak). For any other, press **+** and add the folder where your games are,
+  or one game's exe. Type in the box above the list to filter it by name.
 - **Install folder and name:** the manager proposes both. **Change** picks another folder, and **Install as** another name
   (`winmm.dll`, `version.dll` or `gyro4all.asi`). `gyro4all.asi` needs an ASI loader in the game: if there is none, the manager
   links to its download.
-- **Gyro4All settings** on the game's page opens a form with the options of the in-game window of that name, and **Key that opens
-  the panel** changes `F10` for another key. Both are available once the game has run with Gyro4All.
-- **Presets:** set up one game with `F10`, then press **Save as preset...** on its page and give it a short name, such as
-  "Gyro always on, sens 2.5". **Use a preset...** puts it in any other game, and each install offers your presets besides a
-  **Clean install**. Saving can also replace a preset you already have. **Manage presets...**, in the same menu, renames and deletes them.
+- **Gyro4All settings & Gyro settings:** **Gyro4All settings** edits `Gyro4All.ini` (including `OverlayMode=`),
+  **Gyro settings** opens a full `gyrolib.ini` editor (sensitivity, activator buttons/triggers, per-view overrides with
+  inheritance, acceleration curves, flick stick, calibration, and inline `Gyro4All.ini` profile triggers), and
+  **Key that opens the panel** changes `F10` for another key. **Gyro settings** and the menu key work even before the
+  game has run with Gyro4All.
+- **Presets:** set up one game with `F10` or in **Gyro settings**, then press **Save as preset...** on its page and give it
+  a short name, such as "Gyro always on, sens 2.5". **Use a preset...** puts it in any other game, and each install offers
+  your presets besides a **Clean install**. Saving can also replace a preset you already have. **Manage presets...**, in the
+  same menu, creates, edits, renames and deletes them from scratch.
 - **Language:** the manager starts in Windows' language when it has it (English, French, German, Spanish, Italian, Portuguese,
   Russian or Simplified Chinese). The list in its top bar changes it.
 - **Update all** installs the manager's Gyro4All version in every game that has an older one, keeping your settings.
@@ -104,7 +121,7 @@ right folder and under the right name. It needs nothing else installed (64-bit W
 
 #### Install by hand
 
-1. **Download** `Gyro4All-vX.Y.Z.zip` from the [Releases](https://github.com/gfgerard/Gyro4All/releases) page.
+1. **Download** `Gyro4All-vX.Y.Z.zip` from the [Releases](https://github.com/dmitsuki/Gyro4All/releases) page.
    Optional: check the download against the release's `SHA256SUMS.txt`. In PowerShell,
    `Get-FileHash .\Gyro4All-vX.Y.Z.zip -Algorithm SHA256` must print the same hash.
    The `nightly` prerelease is an automatic, untested build of the latest code; use a regular release unless you
@@ -181,7 +198,7 @@ changed.
 - **No panel?** DirectX 11, 10 and 9 games now get the same `F10` panel too (drawn by `Gyro4All\gyro4all.dll`). If it doesn't open, open `Gyro4All\gyrolib.ini` with Notepad while the game
   runs and save: changes apply within a second. Every setting is explained in GyroLib's
   [settings reference](https://github.com/lud-berthe/GyroLib).
-- No gyro-camera movement after installation? see [add support for a new game](docs/ADVANCED.md#finding-the-camera-of-a-new-game) or [ask for a profile for it](https://github.com/gfgerard/GyroUE/issues)
+- No gyro-camera movement after installation? see [add support for a new game](docs/ADVANCED.md#finding-the-camera-of-a-new-game) or [ask for a profile for it](https://github.com/dmitsuki/Gyro4All/issues)
 
 ### Controllers the game doesn't support
 
@@ -216,7 +233,7 @@ Gyro4All can **show your controller to the game as an Xbox controller**: buttons
 ## Supported games
 
 The list of tested games, and of the games and engines we want to support next, is in
-[GAMES](https://gfgerard.github.io/Gyro4All/GAMES.html).
+[GAMES](docs/GAMES.md).
 
 > [!TIP]
 > **Your game isn't listed?** Many games made with the tested engines work without any setup: just try it. If the camera
@@ -233,7 +250,7 @@ Gyro4All may no implement them yet:
 |---|---|---|
 | Gyro camera with calibration, smoothing, curves and an activation button | ✅ | The core of the mod. |
 | Separate settings per camera (e.g. on foot / in car) | ✅ | Needs a game profile (shipped for the supported games). |
-| Settings panel (`F10`) | ✅ DirectX 12, DirectX 9-11, Vulkan, OpenGL;  | DX12: GyroLib's own DX12 panel. DX11, DX10 and DX9, Vulkan, OpenGL: the same panel (GyroLib's static ImGui panel) drawn into the game's frames by `Gyro4All\gyro4all.dll`, |
+| Settings panel (`F10`) | ✅ Windows; ⚠️ experimental Linux | Windows: DX12 uses GyroLib's own DX12 panel; DX11, DX10, DX9, Vulkan and OpenGL use `Gyro4All\gyro4all.dll`. Linux (Wine/Proton, `OverlayMode=auto`): native Vulkan implicit overlay layer (`VK_LAYER_GYRO4ALL_overlay`) with automatic fallback to a standalone Win32 layered overlay window (`OverlayMode=window`). |
 | Flick stick | ✅ In Xinput mode (auto / **XInput=2** to force it), and (⚠️ experimental) in games with their own PlayStation controller support | Needs the game's own right-stick rotation suppressed. Gyro4All can do that for the controller it translates to XInput ([see above](#controllers-the-game-doesnt-support)), and for a DualSense/DualShock 4 the game reads itself through Sony's pad library (`NativeFlickStick=1`, off by default, with `XInput=1`: the game keeps PlayStation icons, haptics and adaptive triggers; applies on save, no restart; the flick options appear once the game reads the controller). Otherwise GyroLib's panel hides the flick options, and the `context.N.flick.*` keys in `gyrolib.ini` are just stored preferences, don't edit them by hand. |
 | Different sensitivity when aiming down sights or scoped | ✅ | 4 different profiles configurable with hold/toggle buttons
 | Gyro button long press | ✅ | A button used to hold or toggle the gyro if pressed for more than 200ms. Do not use a button that has a long press action in-game. |

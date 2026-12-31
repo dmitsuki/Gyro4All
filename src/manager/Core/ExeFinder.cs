@@ -67,7 +67,13 @@ public static class ExeFinder
             var dir = file.DirectoryName!;
             var stem = Path.GetFileNameWithoutExtension(file.Name);
             // The folder GAMES.md names decides between two copies of the exe (ELEX II's DirectX 11 copy, Win32 and Win64).
-            var inNamedFolder = row is not null && row.Folders.Any(f => (dir + "\\").EndsWith("\\" + f + "\\", StringComparison.OrdinalIgnoreCase)) ? 5 : 0;
+            var normalizedDir = Platform.NormalizeSeparators(dir);
+            var inNamedFolder = row is not null && row.Folders.Any(f =>
+            {
+                var folder = Platform.NormalizeSeparators(f).Trim(Path.DirectorySeparatorChar);
+                return folder.Length > 0 && (normalizedDir + Path.DirectorySeparatorChar)
+                    .EndsWith(Path.DirectorySeparatorChar + folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+            }) ? 5 : 0;
             if (row is not null && row.Exes.Any(e => Text.Same(e, file.Name))) return 100 + inNamedFolder;
             if (catalog.KnowsExe(file.Name)) return 90;
             if (ToolWords.Any(w => file.Name.Contains(w, StringComparison.OrdinalIgnoreCase))) return 0;
@@ -103,7 +109,7 @@ public static class ExeFinder
     public static string AntiCheatAbove(string exe)
     {
         // Other games' anti-cheats install their services in Program Files itself.
-        string[] shared = [Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)];
+        string[] shared = [.. new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) }.Where(s => s.Length > 0)];
         var dir = Path.GetDirectoryName(exe);
         for (var level = 0; level < 4 && dir is not null && Path.GetDirectoryName(dir) is not null; ++level, dir = Path.GetDirectoryName(dir))
         {

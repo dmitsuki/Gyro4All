@@ -1,7 +1,7 @@
 # Gyro4All: credits and third-party licenses
 
-Gyro4All is released under the [GNU General Public License, version 3 or later](https://github.com/gfgerard/Gyro4All/blob/main/LICENSE.txt), with
-[additional permissions](https://github.com/gfgerard/Gyro4All/blob/main/COPYING.md) for the games it is loaded into and for Microsoft's libraries.
+Gyro4All is released under the [GNU General Public License, version 3 or later](../LICENSE.txt), with
+[additional permissions](../COPYING.md) for the games it is loaded into and for Microsoft's libraries.
 The components below keep their own licenses.
 
 ## GyroLib
@@ -65,7 +65,7 @@ there. It does not replace or touch a game's own SDL.
 
 The RE Engine module reads the engine's type database, `via.Application`'s per-frame steps and the static singleton
 slots with the data layouts documented by **[REFramework](https://github.com/praydog/REFramework)** by praydog
-(MIT License). No REFramework code or binary is included. Games with Capcom's anti-tamper (see [Games](https://gfgerard.github.io/Gyro4All/GAMES.html)) need REFramework
+(MIT License). No REFramework code or binary is included. Games with Capcom's anti-tamper (see [Games](GAMES.md)) need REFramework
 installed next to Gyro4All.
 
 ## Max Payne 3: code from issue #63

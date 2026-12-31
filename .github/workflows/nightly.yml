@@ -56,6 +56,10 @@ jobs:
         with:
           name: gyro4all-release
           path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: gyro4all-release-linux
+          path: dist
       - name: Replace the nightly prerelease
         run: |
           gh release delete nightly --cleanup-tag --yes 2>/dev/null || true
@@ -66,4 +70,4 @@ jobs:
           the latest regular release. Check the download against \`SHA256SUMS.txt\` (see the README, "Install").
           NOTES
           gh release create nightly --prerelease --target "$GITHUB_SHA" --title "Nightly ${NAME#Gyro4All-nightly-}" \
-            --notes-file notes.md "dist/$NAME.zip" "dist/$NAME-x86.zip" "dist/$NAME-manager.zip" dist/SHA256SUMS.txt
+            --notes-file notes.md "dist/$NAME.zip" "dist/$NAME-x86.zip" "dist/$NAME-manager.zip" "dist/$NAME-manager-linux.tar.gz" dist/SHA256SUMS.txt

@@ -622,6 +622,21 @@ void widgets(float s) {
     section(tr(Text::SecNotices), s);
     checkbox(Text::OnScreenNotices, "Notices", 1);
     tip(keyed("Notices=0", Text::NoticesHelp, true));
+
+    section(tr(Text::SecOverlay), s);
+    ImGui::AlignTextToFramePadding();
+    ImGui::Text("%s", tr(Text::OverlayModeLabel));
+    help(keyed("OverlayMode", Text::OverlayModeHelp, true));
+    static const char* kOverlayModes[] = {"auto", "layer", "window", "hook", "off"};
+    const char* overlay_labels[] = {tr(Text::Auto), tr(Text::OverlayModeLayer), tr(Text::OverlayModeWindow),
+                                    tr(Text::OverlayModeHook), tr(Text::Off)};
+    std::string overlay_mode = get("OverlayMode", "auto");
+    int overlay_idx = 0;
+    for (int i = 0; i < IM_ARRAYSIZE(kOverlayModes); ++i)
+        if (_stricmp(overlay_mode.c_str(), kOverlayModes[i]) == 0) overlay_idx = i;
+    if (ImGui::Combo("##overlay_mode", &overlay_idx, overlay_labels, IM_ARRAYSIZE(kOverlayModes)))
+        set("OverlayMode", kOverlayModes[overlay_idx]);
+    reset_arrow("OverlayMode", overlay_idx != 0, "auto");
     end_sections(s);
 }
 

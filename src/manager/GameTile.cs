@@ -38,13 +38,9 @@ public sealed class GameTile(Game game, string coverPath, string heroPath) : INo
 
     static Bitmap? ExeIcon(string exe)
     {
-        using var icon = System.Drawing.Icon.ExtractIcon(exe, 0, 96);
-        if (icon is null) return null;
-        using var picture = icon.ToBitmap();
-        using var png = new MemoryStream();
-        picture.Save(png, System.Drawing.Imaging.ImageFormat.Png);
-        png.Position = 0;
-        return new(png);
+        if (PeReader.ExtractBestIconIco(exe) is not { } ico) return null;
+        using var stream = new MemoryStream(ico);
+        return new Bitmap(stream);
     }
 
     /// <summary>Null when the picture can't be read: a damaged one must not stop the list.</summary>

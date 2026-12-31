@@ -3,7 +3,7 @@
     "id": "release-1.18.0",
     "title": "What's new in Gyro4All 1.18.0",
     "text": "**New games**: The Last of Us Part I, The Last of Us Part II Remastered, UNCHARTED: Legacy of Thieves Collection, Metal Eden, MOLDRISE and Roboquest.\n\n\n- **Godot games** (4.1 or later, 64-bit): initial support. Gyro4All looks for the camera by itself while you play.\n- **Cyberpunk 2077**: gyro in the vehicles' third-person camera with a weapon drawn, in the Basilisk and on vehicle-mounted turrets. The view no longer recenters by itself while you aim from a vehicle seat.\n- **Red Dead Redemption**: gyro in cover. The gyro no longer flickers on the Gatling gun.\n- **Fixed**: controller not responding in DOOM Eternal, and the F10 panel not showing in Mafia II: Definitive Edition.\n- **Steam Input** fixes: fixed duplicate Steam Controllers, the \"Steam Input mouse\" setting, and controller input reaching the game while the panel is open.\n- **Gyro4All Manager** now finds the games installed with the new Epic Games Launcher, and starts and scans faster. It no longer closes when a folder with Steam's game pictures can't be read.\n\n\nPress **Update all** to update your games.",
-    "url": "https://github.com/gfgerard/Gyro4All/releases/tag/v1.18.0",
+    "url": "https://github.com/dmitsuki/Gyro4All/releases",
     "date": "2026-12-24",
     "until": "2027-01-31",
     "min_version": "1.18.0",
@@ -42,7 +42,7 @@
     "id": "welcome",
     "title": "Welcome to Gyro4All Manager",
     "text": "The easiest way to install, remove and keep Gyro4All up to date:\n\n\n- At start, the manager checks for new versions and can update itself if you want. Then press **Update all** to update your games.\n- Select a game from the list and press **Install**. If a game is missing, add it (or a folder) with **+**.\n- Set up one game, then use **Save as preset...** to reuse its settings in other games.\n\n\nIf a game doesn't respond, see **Not working?** on its page for help and reporting.\nThis message stays in the bell at the top.",
-    "url": "https://github.com/gfgerard/Gyro4All#readme",
+    "url": "https://github.com/dmitsuki/Gyro4All#readme",
     "translations": {
       "fr": {
         "title": "Bienvenue dans Gyro4All Manager",

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 gfgerard and the Gyro4All contributors
 // Additional permissions under GNU GPL version 3 section 7: see COPYING.md
 
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -27,6 +28,11 @@ public sealed class Pictures
     {
         if (game.SteamAppId.Length > 0 && _steam is not null && Quietly(game.Name, () => Scanner.SteamPictures(_steam, game.SteamAppId), (Cover: "", Hero: "")) is var steam && (steam.Cover.Length > 0 || steam.Hero.Length > 0)) return steam;
         if (game.Store == "GOG" && _galaxy.TryGetValue("gog_" + game.StoreId, out var galaxy)) return galaxy;
+        if (game.Store == "Lutris" && game.StoreId.Length > 0)
+        {
+            var lutris = Lutris(game.StoreId);
+            if (lutris.Cover.Length > 0 || lutris.Hero.Length > 0) return lutris;
+        }
         // Heroic's own installs, or a game of the Epic or GOG launcher that the user also has in Heroic.
         var heroic = _heroic.FirstOrDefault(h => Text.Same(h.InstallDir, game.InstallDir))
                      ?? (game.Store is "Epic" or "GOG" && game.StoreId.Length > 0 ? _heroic.FirstOrDefault(h => h.Id == game.StoreId) : null);
@@ -45,10 +51,11 @@ public sealed class Pictures
 
     static Dictionary<string, (string, string)> Galaxy() => Quietly("GOG Galaxy", () =>
     {
+        var found = new Dictionary<string, (string, string)>();
+        if (!OperatingSystem.IsWindows()) return found;
         var galaxy = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GOG.com", "Galaxy");
         var database = Path.Combine(galaxy, "storage", "galaxy-2.0.db");
         var cache = Path.Combine(galaxy, "webcache");
-        var found = new Dictionary<string, (string, string)>();
         if (!File.Exists(database) || !Directory.Exists(cache)) return found;
         // The files are under webcache\<user>\generic\<a number that isn't the row's>\: each name is unique.
         var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -68,14 +75,43 @@ public sealed class Pictures
 
     static List<HeroicGame> Heroic() => Quietly("Heroic", () =>
     {
-        var heroic = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "heroic");
-        var cache = Path.Combine(heroic, "images-cache");
         var found = new List<HeroicGame>();
-        if (!Directory.Exists(cache)) return found;
-        foreach (var (file, list) in (ReadOnlySpan<(string, string)>)[("legendary_library.json", "library"), ("gog_library.json", "games"), ("nile_library.json", "library")])
-            found.AddRange(Quietly(file, () => HeroicLibrary(Path.Combine(heroic, "store_cache", file), list, cache), []));
+        foreach (var heroic in HeroicDirs().Distinct(StringComparer.Ordinal))
+        {
+            var cache = Path.Combine(heroic, "images-cache");
+            if (!Directory.Exists(cache)) continue;
+            foreach (var (file, list) in (ReadOnlySpan<(string, string)>)[("legendary_library.json", "library"), ("gog_library.json", "games"), ("nile_library.json", "library")])
+                found.AddRange(Quietly(file, () => HeroicLibrary(Path.Combine(heroic, "store_cache", file), list, cache), []));
+        }
         return found;
     }, []);
+
+    static IEnumerable<string> HeroicDirs()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "heroic");
+            yield break;
+        }
+        yield return Path.Combine(Platform.XdgConfigHome(), "heroic");
+        yield return Path.Combine(Platform.UserHome(), ".var", "app", "com.heroicgameslauncher.hgl", "config", "heroic");
+    }
+
+    static (string Cover, string Hero) Lutris(string slug)
+    {
+        if (slug.Length == 0 || !OperatingSystem.IsLinux()) return ("", "");
+        string[] dirs =
+        [
+            Path.Combine(Platform.XdgDataHome(), "lutris"),
+            Path.Combine(Platform.UserHome(), ".var", "app", "net.lutris.Lutris", "data", "lutris"),
+        ];
+        foreach (var dir in dirs)
+        {
+            var pictures = Quietly("Lutris", () => Scanner.LutrisPictures(dir, slug), (Cover: "", Hero: ""));
+            if (pictures.Cover.Length > 0 || pictures.Hero.Length > 0) return pictures;
+        }
+        return ("", "");
+    }
 
     /// <summary>One of Heroic's libraries: art_square is the tall cover, art_background or art_cover the wide one.</summary>
     public static List<HeroicGame> HeroicLibrary(string file, string list, string cache)
@@ -99,24 +135,39 @@ public sealed class Pictures
     /// <summary>Heroic's file name for a picture: the SHA-256 of its address, in lowercase hex.</summary>
     public static string HeroicName(string url) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(url)));
 
-    /// <summary>Read-only queries through Windows' own SQLite (winsqlite3.dll, Windows 10 and later): no library to ship.</summary>
-    static class Sqlite
+    /// <summary>Read-only queries through the system's SQLite (winsqlite3.dll on Windows, libsqlite3 on Linux): no library to ship.</summary>
+    internal static class Sqlite
     {
-        const string Dll = "winsqlite3.dll";
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)] static extern int sqlite3_open_v2(byte[] file, out nint db, int flags, nint vfs);
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)] static extern int sqlite3_close(nint db);
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)] static extern int sqlite3_prepare_v2(nint db, byte[] sql, int bytes, out nint statement, nint tail);
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)] static extern int sqlite3_step(nint statement);
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)] static extern nint sqlite3_column_text(nint statement, int column);
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)] static extern int sqlite3_finalize(nint statement);
+        const string Dll = "sqlite3";
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] static extern int sqlite3_open_v2(byte[] file, out nint db, int flags, nint vfs);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] static extern int sqlite3_close(nint db);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] static extern int sqlite3_prepare_v2(nint db, byte[] sql, int bytes, out nint statement, nint tail);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] static extern int sqlite3_step(nint statement);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] static extern nint sqlite3_column_text(nint statement, int column);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] static extern int sqlite3_finalize(nint statement);
         const int ReadOnly = 1, Uri = 0x40, Row = 100;
+
+        static Sqlite() => NativeLibrary.SetDllImportResolver(typeof(Sqlite).Assembly, Resolve);
+
+        static nint Resolve(string libraryName, Assembly assembly, DllImportSearchPath? searchPath)
+        {
+            if (libraryName != Dll) return 0;
+            if (OperatingSystem.IsWindows()) return NativeLibrary.Load("winsqlite3.dll", assembly, searchPath);
+            if (OperatingSystem.IsLinux())
+            {
+                if (NativeLibrary.TryLoad("libsqlite3.so.0", assembly, searchPath, out var handle)) return handle;
+                if (NativeLibrary.TryLoad("libsqlite3.so", assembly, searchPath, out handle)) return handle;
+            }
+            return 0;
+        }
 
         static byte[] Utf8(string text) => Encoding.UTF8.GetBytes(text + "\0");
 
         public static List<string[]> Rows(string file, string sql, int columns)
         {
             // A URI with mode=ro: the launcher may have the database open, and we never write to it.
-            var uri = "file:///" + file.Replace('\\', '/').Replace("%", "%25").Replace("?", "%3f").Replace("#", "%23") + "?mode=ro";
+            var escaped = file.Replace('\\', '/').Replace("%", "%25").Replace("?", "%3f").Replace("#", "%23");
+            var uri = (file.StartsWith('/') ? "file://" + escaped : "file:///" + escaped) + "?mode=ro";
             if (sqlite3_open_v2(Utf8(uri), out var db, ReadOnly | Uri, 0) != 0) { sqlite3_close(db); throw new IOException("can't open " + Path.GetFileName(file)); }
             try
             {

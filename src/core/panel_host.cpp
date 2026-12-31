@@ -582,17 +582,23 @@ const g4a_api* load(gl_context* ctx, HWND window, uint32_t flags) {
     const std::wstring path = settings::install_dir() + L"\\gyro4all.dll";
     HMODULE dll = LoadLibraryExW(path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
     if (!dll) {
+        g_load_failed = true;
         log("panel: can't load %s (error %lu); no settings panel in this game", narrow(path).c_str(), GetLastError());
         return nullptr;
     }
     auto get = reinterpret_cast<g4a_get_api_fn>(GetProcAddress(dll, "g4a_get_api"));
     const g4a_api* a = get ? get(G4A_ABI_VERSION) : nullptr;
     if (!a || a->size < sizeof(g4a_api)) {
+        g_load_failed = true;
         log("panel: gyro4all.dll doesn't match this winmm.dll (interface %u); no settings panel", G4A_ABI_VERSION);
         return nullptr;
     }
     if (a->create(ctx, window, &log_line, &g_settings_callbacks, flags) != G4A_OK) return nullptr;
-    log("panel: gyro4all.dll loaded%s", flags & G4A_CREATE_DX12 ? " (DX12: the Gyro4All window)" : "");
+    const char* mode = (flags & G4A_CREATE_DX12)   ? " (DX12: the Gyro4All window)"
+                     : (flags & G4A_CREATE_SHM)    ? " (SHM Vulkan layer)"
+                     : (flags & G4A_CREATE_WINDOW) ? " (standalone overlay window)"
+                                                   : "";
+    log("panel: gyro4all.dll loaded%s", mode);
     return a;
 }
 
@@ -696,6 +702,47 @@ bool attach_dx12(gl_context* ctx, HWND window) {
     g_panel_window = window;
     g_api = a;
     return true;
+}
+
+bool attach_shm(gl_context* ctx, HWND window) {
+    if (g_api.load()) return true;
+    if (g_load_failed || !window) return false;
+    const g4a_api* a = load(ctx, window, G4A_CREATE_SHM);
+    if (!a) return false;
+    g_window = window;
+    g_panel_window = window;
+    g_api = a;
+    return true;
+}
+
+bool attach_window(gl_context* ctx, HWND window) {
+    if (g_api.load()) return true;
+    if (g_load_failed || !window) return false;
+    const g4a_api* a = load(ctx, window, G4A_CREATE_WINDOW);
+    if (!a) {
+        g_load_failed = true;
+        return false;
+    }
+    g_window = window;
+    g_panel_window = window;
+    g_api = a;
+    return true;
+}
+
+bool shm_layer_active() {
+    const g4a_api* a = g_api.load();
+    return a && a->shm_layer_active && a->shm_layer_active() != 0;
+}
+
+bool switch_backend(uint32_t flags) {
+    const g4a_api* a = g_api.load();
+    return a && a->switch_backend && a->switch_backend(flags) == G4A_OK;
+}
+
+void shutdown() {
+    if (const g4a_api* a = g_api.load()) {
+        if (a->shutdown) a->shutdown();
+    }
 }
 
 HWND follow_window(HWND dx12_window) {

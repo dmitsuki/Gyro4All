@@ -16,7 +16,7 @@
 extern "C" {
 #endif
 
-#define G4A_ABI_VERSION 9u
+#define G4A_ABI_VERSION 10u
 
 struct gl_context;
 
@@ -62,9 +62,18 @@ typedef struct g4a_settings {
 
 #define G4A_COLOR_SPACE_UNKNOWN UINT32_MAX
 
-// create: flags bit 0 (G4A_CREATE_DX12): a DX12 game. GyroLib's panel is its DX12 frontend in gyrolib.dll; this DLL
-// draws no gl_panel (gl_panel_draw is never called), only the Gyro4All window, and renders it through dx12_present.
-enum { G4A_CREATE_DX12 = 1u };
+// create: flags bits.
+//   G4A_CREATE_DX12: a DX12 game. GyroLib's panel is its DX12 frontend in gyrolib.dll; this DLL draws no gl_panel
+//     (gl_panel_draw is never called), only the Gyro4All window, and renders it through dx12_present.
+//   G4A_CREATE_SHM (ABI 10): Linux Vulkan implicit layer backend via shared memory; gyro4all.dll creates/maps SHM and
+//     publishes draw data every frame, with no DX/VK/GL hooks.
+//   G4A_CREATE_WINDOW (ABI 10): zero-hook standalone owned Win32 layered overlay window backend rendered on CPU via
+//     UpdateLayeredWindow.
+enum {
+    G4A_CREATE_DX12 = 1u,
+    G4A_CREATE_SHM = 2u,
+    G4A_CREATE_WINDOW = 4u,
+};
 
 typedef struct g4a_api {
     uint32_t size, abi_version;
@@ -135,6 +144,14 @@ typedef struct g4a_api {
     uint32_t (*settings_event)(void);
     uint32_t (*settings_expanded)(void);
     int32_t (*close_settings)(void);
+
+    // ABI 10. Zero-hook overlay backends (G4A_CREATE_SHM, G4A_CREATE_WINDOW).
+    // shm_layer_active: 1 when the Linux Vulkan layer's layer_present_seq advanced within the last 1000 ms, else 0.
+    // switch_backend: switch live between G4A_CREATE_SHM and G4A_CREATE_WINDOW without losing ImGui/GyroLib state.
+    // shutdown: cleanly shuts down the active SHM mapping or standalone window thread.
+    uint32_t (*shm_layer_active)(void);
+    int32_t (*switch_backend)(uint32_t flags);
+    void (*shutdown)(void);
 } g4a_api;
 enum { G4A_SETTINGS_NONE = 0, G4A_SETTINGS_EXPANDED = 1, G4A_SETTINGS_FOLDED = 2, G4A_SETTINGS_CLOSED = 3 };
 

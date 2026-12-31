@@ -54,12 +54,13 @@
             <DropDownButton Grid.Column="6" Content="Help">
                 <DropDownButton.Flyout>
                     <MenuFlyout>
-                        <MenuItem Header="Supported games" Tag="https://gfgerard.github.io/Gyro4All/GAMES.html" Click="Link_Click"/>
-                        <MenuItem Header="Problems?" Tag="https://gfgerard.github.io/Gyro4All/TROUBLESHOOTING.html" Click="Link_Click"/>
-                        <MenuItem Header="Project page" Tag="https://github.com/gfgerard/Gyro4All" Click="Link_Click"/>
+                        <MenuItem Header="Supported games" Tag="https://github.com/dmitsuki/Gyro4All/blob/main/docs/GAMES.md" Click="Link_Click"/>
+                        <MenuItem Header="Problems?" Tag="https://github.com/dmitsuki/Gyro4All/blob/main/docs/TROUBLESHOOTING.md" Click="Link_Click"/>
+                        <MenuItem Header="Project page" Tag="https://github.com/dmitsuki/Gyro4All" Click="Link_Click"/>
                         <Separator/>
                         <MenuItem Header="Check for a new version" Click="CheckUpdate_Click"/>
                         <MenuItem Header="Open the manager's data folder" Click="DataFolder_Click"/>
+                        <MenuItem x:Name="VulkanLayerMenuItem" Header="Vulkan overlay layer..." Click="VulkanLayer_Click" IsVisible="False"/>
                     </MenuFlyout>
                 </DropDownButton.Flyout>
             </DropDownButton>
@@ -76,6 +77,13 @@
                     <ProgressBar x:Name="UpdateProgress" Width="220" Maximum="1" IsVisible="False" VerticalAlignment="Center"/>
                     <Button x:Name="UpdateCancel" Content="Cancel" IsVisible="False" Click="UpdateCancel_Click"/>
                 </StackPanel>
+                </local:InfoBar.Body>
+            </local:InfoBar>
+            <local:InfoBar x:Name="LayerBar" IsClosable="True" Severity="Informational" IsVisible="False">
+                <local:InfoBar.Body>
+                    <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,6,0,2">
+                        <Button x:Name="LayerActionButton" Classes="accent" Click="LayerAction_Click"/>
+                    </StackPanel>
                 </local:InfoBar.Body>
             </local:InfoBar>
             <local:InfoBar x:Name="MessageBar"/>
@@ -247,7 +255,7 @@
                                     <TextBox x:Name="LaunchLine" IsReadOnly="True" AutomationProperties.Name="Launch options"/>
                                     <Button Grid.Column="1" Content="Copy" Click="CopyLaunch_Click" AutomationProperties.Name="Copy the launch options"/>
                                 </Grid>
-                                <HyperlinkButton Content="Steam Deck and Steam controllers: how to get the gyro" Padding="0" NavigateUri="https://github.com/gfgerard/Gyro4All#steam-deck--steam-family-of-controllers-20152026"/>
+                                <HyperlinkButton Content="Steam Deck and Steam controllers: how to get the gyro" Padding="0" NavigateUri="https://github.com/dmitsuki/Gyro4All#steam-deck--steam-family-of-controllers-20152026"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Button x:Name="InstallButton" Classes="accent" Click="Install_Click" Padding="24,6"/>
@@ -268,7 +276,7 @@
                     <Border x:Name="SettingsCard" Classes="Card">
                         <StackPanel Spacing="12">
                             <TextBlock Text="This game's settings" Classes="CardTitle"/>
-                            <TextBlock Classes="Dim" Text="Sensitivity, activation and the rest are set in the game, in Gyro4All's panel."/>
+                            <TextBlock Classes="Dim" Text="Edit gyro sensitivity, activators, and mod settings here or in the game's panel."/>
                             <TextBlock x:Name="PresetState" TextWrapping="Wrap"/>
                             <WrapPanel ItemSpacing="12" LineSpacing="4">
                                 <TextBlock Text="Key that opens the panel" VerticalAlignment="Center"/>
@@ -285,6 +293,7 @@
                                     <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="White"/>
                                     <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="White"/>
                                 </WrapPanel.Resources>
+                                <Button Content="Gyro settings" Classes="accent" Click="GyroLibSettings_Click"/>
                                 <Button Content="Gyro4All settings" Classes="accent" Click="ModSettings_Click"/>
                                 <Button Content="Save as preset..." Classes="accent" Click="SavePreset_Click"/>
                                 <Button x:Name="PresetButton" Content="Use a preset..." Classes="accent">
@@ -312,7 +321,7 @@
                                 <TextBlock Classes="Dim" Text="3. When the message asks for it, turn the camera with the right stick, to the sides and also up and down, and stop. Do it 3 times."/>
                                 <TextBlock Classes="Dim" Text="4. When it tells you, leave the controller and the mouse alone for a few seconds while it tests what it found."/>
                                 <TextBlock Classes="Dim" Text="5. The camera it finds is saved in this game's profile. Restart the game if the message asks you to."/>
-                                <HyperlinkButton Content="More about the probe" Padding="0" NavigateUri="https://gfgerard.github.io/Gyro4All/ADVANCED.html#finding-the-camera-of-a-new-game"/>
+                                <HyperlinkButton Content="More about the probe" Padding="0" NavigateUri="https://github.com/dmitsuki/Gyro4All/blob/main/docs/ADVANCED.md#finding-the-camera-of-a-new-game"/>
                             </StackPanel>
                             <TextBlock Classes="Dim" Text="Still not working? Play for a minute, turn the camera with the stick and then with the gyro, quit and send a report."/>
                             <Button Content="Prepare a report..." Click="Report_Click"/>
@@ -332,5 +341,6 @@
         </Border>
     </Grid>
     <local:DialogLayer x:Name="Dialogs"/>
+    <local:DialogLayer x:Name="PresetDialogs"/>
     </Panel>
 </Window>

@@ -15,9 +15,12 @@ public static partial class Wine
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate IntPtr GetVersion();
 
-    static string ReadVersion() =>
-        NativeLibrary.TryGetExport(NativeLibrary.Load("ntdll.dll"), "wine_get_version", out var export)
+    static string ReadVersion()
+    {
+        if (!OperatingSystem.IsWindows()) return "";
+        return NativeLibrary.TryGetExport(NativeLibrary.Load("ntdll.dll"), "wine_get_version", out var export)
             ? Marshal.PtrToStringAnsi(Marshal.GetDelegateForFunctionPointer<GetVersion>(export)()) ?? "?" : "";
+    }
 
     /// <summary>A Linux path as programs under Wine see it; any other path as it is.</summary>
     public static string WindowsPath(string path) => path.StartsWith('/') ? "Z:" + path.Replace('/', '\\') : path;
@@ -25,7 +28,20 @@ public static partial class Wine
     /// <summary>Where the Linux Steam can be, the best first: what Proton says, then each user's usual places (also Flatpak's).</summary>
     public static IEnumerable<string> SteamDirs()
     {
-        if (Environment.GetEnvironmentVariable("STEAM_COMPAT_CLIENT_INSTALL_PATH") is { Length: > 0 } proton) yield return WindowsPath(proton);
+        if (Environment.GetEnvironmentVariable("STEAM_COMPAT_CLIENT_INSTALL_PATH") is { Length: > 0 } compat)
+            yield return OperatingSystem.IsWindows() ? WindowsPath(compat) : compat;
+        if (!OperatingSystem.IsWindows())
+        {
+            var userHome = Platform.UserHome();
+            if (userHome.Length > 0)
+            {
+                yield return Path.Combine(userHome, ".local", "share", "Steam");
+                yield return Path.Combine(userHome, ".steam", "steam");
+                yield return Path.Combine(userHome, ".steam", "root");
+                yield return Path.Combine(userHome, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam");
+            }
+            yield break;
+        }
         if (!Directory.Exists(@"Z:\home")) yield break;
         foreach (var home in Directory.EnumerateDirectories(@"Z:\home"))
         {
@@ -43,7 +59,18 @@ public static partial class Wine
     /// <summary>A Steam game's own %LOCALAPPDATA%: each game has its prefix beside its library's games. "" for other games.</summary>
     public static string GameLocalAppData(string installDir, string appId)
     {
-        if (appId.Length == 0 || Path.GetDirectoryName(Path.GetDirectoryName(installDir)) is not { } steamapps) return "";
-        return Path.Combine(steamapps, "compatdata", appId, @"pfx\drive_c\users\steamuser\AppData\Local");
+        if (appId.Length == 0) return "";
+        if (installDir.Contains('\\'))
+        {
+            var trimmed = installDir.TrimEnd('\\');
+            var last = trimmed.LastIndexOf('\\');
+            if (last <= 0) return "";
+            var common = trimmed[..last];
+            var second = common.LastIndexOf('\\');
+            if (second <= 0) return "";
+            return $@"{common[..second]}\compatdata\{appId}\pfx\drive_c\users\steamuser\AppData\Local";
+        }
+        if (Path.GetDirectoryName(Path.GetDirectoryName(installDir)) is not { } steamapps) return "";
+        return Path.Combine(steamapps, "compatdata", appId, "pfx", "drive_c", "users", "steamuser", "AppData", "Local");
     }
 }

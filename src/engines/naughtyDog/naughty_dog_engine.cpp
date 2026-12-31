@@ -702,7 +702,7 @@ private:
             ++kept_pitch_;
     }
 
-    struct GyroPitch { uintptr_t camera = 0; float value = 0; };
+    struct GyroPitch { uintptr_t camera; float value; };
     static inline thread_local GyroPitch t_gyro_pitch{};
 
     void load_zoom_reference() {

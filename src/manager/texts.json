@@ -377,15 +377,6 @@
     "ru": "Настройки этой игры",
     "zh-CN": "此游戏的设置"
   },
-  "Sensitivity, activation and the rest are set in the game, in Gyro4All's panel.": {
-    "fr": "La sensibilité, l'activation et le reste se règlent en jeu, dans le panneau de Gyro4All.",
-    "de": "Empfindlichkeit, Aktivierung und alles Weitere werden im Spiel eingestellt, im Panel von Gyro4All.",
-    "es": "La sensibilidad, la activación y lo demás se ajustan dentro del juego, en el panel de Gyro4All.",
-    "it": "Sensibilità, attivazione e tutto il resto si impostano nel gioco, nel pannello di Gyro4All.",
-    "pt": "A sensibilidade, a ativação e o resto são ajustados dentro do jogo, no painel do Gyro4All.",
-    "ru": "Чувствительность, активация и остальное настраиваются в игре, в панели Gyro4All.",
-    "zh-CN": "灵敏度、启用方式等都在游戏内的 Gyro4All 面板中设置。"
-  },
   "Key that opens the panel": {
     "fr": "Touche qui ouvre le panneau",
     "de": "Taste, die das Panel öffnet",
@@ -790,15 +781,6 @@
     "pt": "{0}: \"{1}\" não é um número de graus entre 1 e 179.",
     "ru": "{0}: \"{1}\" не является числом градусов от 1 до 179.",
     "zh-CN": "{0}：“{1}”不是 1 到 179 之间的角度。"
-  },
-  "{0} is gone.": {
-    "fr": "{0} n'existe plus.",
-    "de": "{0} ist nicht mehr da.",
-    "es": "{0} ya no existe.",
-    "it": "{0} non c'è più.",
-    "pt": "{0} não existe mais.",
-    "ru": "{0} больше нет.",
-    "zh-CN": "{0} 已不存在。"
   },
   "This is an online game protected by VAC. Gyro4All is for offline single-player games only.": {
     "fr": "C'est un jeu en ligne protégé par VAC. Gyro4All est réservé aux jeux solo hors ligne.",
@@ -1322,15 +1304,6 @@
     "ru": "Эта игра пока не поддерживается. Попросите о ней: проект добавляет новые игры по таким запросам.",
     "zh-CN": "此游戏尚不支持。可以提出请求：项目会根据这些请求添加新游戏。"
   },
-  "Start the game once with Gyro4All to change it.": {
-    "fr": "Lancez le jeu une fois avec Gyro4All pour la changer.",
-    "de": "Starte das Spiel einmal mit Gyro4All, um sie zu ändern.",
-    "es": "Inicia el juego una vez con Gyro4All para cambiarla.",
-    "it": "Avvia il gioco una volta con Gyro4All per cambiarlo.",
-    "pt": "Inicie o jogo uma vez com o Gyro4All para alterá-la.",
-    "ru": "Запустите игру один раз с Gyro4All, чтобы изменить её.",
-    "zh-CN": "用 Gyro4All 启动一次游戏后才能更改。"
-  },
   "Start + Select on the controller opens it too.": {
     "fr": "Start + Select sur la manette l'ouvre aussi.",
     "de": "Start + Select am Controller öffnet es auch.",
@@ -1511,15 +1484,6 @@
     "ru": "Установлено. Запустите игру и подвигайте контроллером: камера поворачивается.",
     "zh-CN": "已安装。启动游戏并移动手柄：视角会随之转动。"
   },
-  "This game's profile was replaced by the new one. If you had edited it, your copy is {0}, in Gyro4All\\profiles.": {
-    "fr": "Le profil de ce jeu a été remplacé par le nouveau. Si vous l'aviez modifié, votre copie est {0}, dans Gyro4All\\profiles.",
-    "de": "Das Profil dieses Spiels wurde durch das neue ersetzt. Falls du es bearbeitet hattest, ist deine Kopie {0}, in Gyro4All\\profiles.",
-    "es": "El perfil de este juego se ha reemplazado por el nuevo. Si lo habías editado, tu copia es {0}, en Gyro4All\\profiles.",
-    "it": "Il profilo di questo gioco è stato sostituito da quello nuovo. Se lo avevi modificato, la tua copia è {0}, in Gyro4All\\profiles.",
-    "pt": "O perfil deste jogo foi substituído pelo novo. Se você o tinha editado, sua cópia é {0}, em Gyro4All\\profiles.",
-    "ru": "Профиль этой игры заменён новым. Если вы его меняли, ваша копия — {0}, в Gyro4All\\profiles.",
-    "zh-CN": "此游戏的配置文件已被新的替换。如果你编辑过它，你的副本是 {0}，位于 Gyro4All\\profiles。"
-  },
   "This game needs an ASI loader": {
     "fr": "Ce jeu a besoin d'un ASI loader",
     "de": "Dieses Spiel braucht einen ASI-Loader",
@@ -1699,15 +1663,6 @@
     "pt": "Copiado. Cole nas opções de inicialização do jogo no Steam.",
     "ru": "Скопировано. Вставьте в параметры запуска игры в Steam.",
     "zh-CN": "已复制。请粘贴到 Steam 中该游戏的启动选项。"
-  },
-  "Start this game from its own launcher: from here it would run in the manager's Wine prefix, not in its own.": {
-    "fr": "Lancez ce jeu depuis son propre lanceur : d'ici, il tournerait dans le préfixe Wine du Manager, pas dans le sien.",
-    "de": "Starte dieses Spiel über seinen eigenen Launcher: Von hier liefe es im Wine-Präfix des Managers, nicht in seinem eigenen.",
-    "es": "Inicia este juego desde su propio lanzador: desde aquí se ejecutaría en el prefijo de Wine del Manager, no en el suyo.",
-    "it": "Avvia questo gioco dal suo launcher: da qui girerebbe nel prefisso Wine del Manager, non nel suo.",
-    "pt": "Inicie este jogo pelo próprio launcher: daqui ele seria executado no prefixo Wine do Manager, não no dele.",
-    "ru": "Запустите эту игру из её собственного лаунчера: отсюда она работала бы в префиксе Wine программы Manager, а не в своём.",
-    "zh-CN": "请从游戏自己的启动器启动：从这里启动会在 Manager 的 Wine 前缀中运行，而不是游戏自己的前缀。"
   },
   "Starting {0} with Gyro4All.": {
     "fr": "Lancement de {0} avec Gyro4All.",
@@ -1988,15 +1943,6 @@
     "ru": "Выберите папку",
     "zh-CN": "选择文件夹"
   },
-  "Could not open {0}: {1}": {
-    "fr": "Impossible d'ouvrir {0} : {1}",
-    "de": "{0} konnte nicht geöffnet werden: {1}",
-    "es": "No se ha podido abrir {0}: {1}",
-    "it": "Impossibile aprire {0}: {1}",
-    "pt": "Não foi possível abrir {0}: {1}",
-    "ru": "Не удалось открыть {0}: {1}",
-    "zh-CN": "无法打开 {0}：{1}"
-  },
   "Reset {0}": {
     "fr": "Réinitialiser {0}",
     "de": "{0} zurücksetzen",
@@ -2086,15 +2032,6 @@
     "pt": "Reinicie o jogo para aplicar.",
     "ru": "Перезапустите игру, чтобы применить.",
     "zh-CN": "重启游戏后生效。"
-  },
-  "Extra sensitivity tab in the in-game panel. It needs both its button and its mode.": {
-    "fr": "Onglet de sensibilité supplémentaire dans le panneau en jeu. Il lui faut son bouton et son mode.",
-    "de": "Zusätzlicher Empfindlichkeits-Tab im Panel im Spiel. Er braucht seine Taste und seinen Modus.",
-    "es": "Pestaña de sensibilidad adicional en el panel del juego. Necesita su botón y su modo.",
-    "it": "Scheda di sensibilità aggiuntiva nel pannello in gioco. Servono sia il pulsante sia la modalità.",
-    "pt": "Aba de sensibilidade extra no painel do jogo. Precisa do botão e do modo.",
-    "ru": "Дополнительная вкладка чувствительности в панели в игре. Нужны и кнопка, и режим.",
-    "zh-CN": "游戏内面板中的额外灵敏度选项卡。需要同时设置按键和模式。"
   },
   "Buttons": {
     "fr": "Boutons",
@@ -2896,5 +2833,716 @@
     "pt": "Instalar mesmo assim",
     "ru": "Всё равно установить",
     "zh-CN": "仍然安装"
+  },
+  "Graphics hooks": {
+    "fr": "Hooks graphiques",
+    "de": "Grafik-Hooks",
+    "es": "Hooks gráficos",
+    "it": "Hook grafici",
+    "pt": "Hooks gráficos",
+    "ru": "Графические хуки",
+    "zh-CN": "图形钩子"
+  },
+  "Overlay": {
+    "fr": "Superposition",
+    "de": "Overlay",
+    "es": "Superposición",
+    "it": "Overlay",
+    "pt": "Sobreposição",
+    "ru": "Оверлей",
+    "zh-CN": "叠加层"
+  },
+  "Overlay mode": {
+    "fr": "Mode de superposition",
+    "de": "Overlay-Modus",
+    "es": "Modo de superposición",
+    "it": "Modalità overlay",
+    "pt": "Modo de sobreposição",
+    "ru": "Режим оверлея",
+    "zh-CN": "叠加层模式"
+  },
+  "Overlay window": {
+    "fr": "Fenêtre de superposition",
+    "de": "Overlay-Fenster",
+    "es": "Ventana de superposición",
+    "it": "Finestra overlay",
+    "pt": "Janela de sobreposição",
+    "ru": "Окно оверлея",
+    "zh-CN": "独立叠加层窗口"
+  },
+  "Vulkan layer (Linux)": {
+    "fr": "Couche Vulkan (Linux)",
+    "de": "Vulkan-Layer (Linux)",
+    "es": "Capa Vulkan (Linux)",
+    "it": "Layer Vulkan (Linux)",
+    "pt": "Camada Vulkan (Linux)",
+    "ru": "Слой Vulkan (Linux)",
+    "zh-CN": "Vulkan 层（Linux）"
+  },
+  "how the settings panel is drawn. Auto picks the Vulkan layer on Linux or graphics hooks on Windows, falling back to a standalone overlay window.": {
+    "fr": "comment le panneau de réglages est affiché. Auto choisit la couche Vulkan sous Linux ou les hooks graphiques sous Windows, avec repli vers une fenêtre de superposition autonome.",
+    "de": "wie das Einstellungs-Panel gezeichnet wird. Auto wählt unter Linux den Vulkan-Layer oder unter Windows Grafik-Hooks und weicht sonst auf ein eigenes Overlay-Fenster aus.",
+    "es": "cómo se dibuja el panel de ajustes. Auto elige la capa Vulkan en Linux o hooks gráficos en Windows, con respaldo en una ventana de superposición independiente.",
+    "it": "come viene disegnato il pannello impostazioni. Auto sceglie il layer Vulkan su Linux o gli hook grafici su Windows, ripiegando su una finestra overlay indipendente.",
+    "pt": "como o painel de configurações é desenhado. Auto escolhe a camada Vulkan no Linux ou hooks gráficos no Windows, recorrendo a uma janela de sobreposição independente.",
+    "ru": "способ отрисовки панели настроек. Авто выбирает слой Vulkan в Linux или графические хуки в Windows, с переходом на отдельное окно оверлея.",
+    "zh-CN": "设置面板的绘制方式。自动模式下，Linux 使用 Vulkan 层，Windows 使用图形钩子，并在必要时回退到独立叠加层窗口。"
+  },
+  "A view inherits its parent's settings until you change one. View IDs start at 2.": {
+    "fr": "Une vue hérite des réglages de sa vue parente jusqu'à ce que vous en modifiiez un. Les ID de vue commencent à 2.",
+    "de": "Eine Ansicht übernimmt die Einstellungen ihrer übergeordneten Ansicht, bis du eine änderst. Ansichts-IDs beginnen bei 2.",
+    "es": "Una vista hereda los ajustes de su vista principal hasta que cambies uno. Los ID de vista empiezan en 2.",
+    "it": "Una vista eredita le impostazioni della vista padre finché non ne modifichi una. Gli ID vista partono da 2.",
+    "pt": "Uma visualização herda as configurações da visualização pai até você alterar uma. Os IDs de visualização começam em 2.",
+    "ru": "Вид наследует настройки родительского вида, пока вы не измените какую-либо из них. ID видов начинаются с 2.",
+    "zh-CN": "视图会继承其父视图的设置，直到你修改某项为止。视图 ID 从 2 开始。"
+  },
+  "ADS": {
+    "fr": "ADS",
+    "de": "ADS",
+    "es": "ADS",
+    "it": "ADS",
+    "pt": "ADS",
+    "ru": "ADS",
+    "zh-CN": "ADS"
+  },
+  "ALT_ADS": {
+    "fr": "ALT_ADS",
+    "de": "ALT_ADS",
+    "es": "ALT_ADS",
+    "it": "ALT_ADS",
+    "pt": "ALT_ADS",
+    "ru": "ALT_ADS",
+    "zh-CN": "ALT_ADS"
+  },
+  "Add": {
+    "fr": "Ajouter",
+    "de": "Hinzufügen",
+    "es": "Añadir",
+    "it": "Aggiungi",
+    "pt": "Adicionar",
+    "ru": "Добавить",
+    "zh-CN": "添加"
+  },
+  "Add view...": {
+    "fr": "Ajouter une vue...",
+    "de": "Ansicht hinzufügen...",
+    "es": "Añadir vista...",
+    "it": "Aggiungi vista...",
+    "pt": "Adicionar visualização...",
+    "ru": "Добавить вид...",
+    "zh-CN": "添加视图..."
+  },
+  "An empty preset starts with Gyro4All's default settings. Set its gyro and mod settings from its row.": {
+    "fr": "Un préréglage vide commence avec les réglages par défaut de Gyro4All. Définissez ses réglages gyro et mod depuis sa ligne.",
+    "de": "Eine leere Voreinstellung beginnt mit den Standardeinstellungen von Gyro4All. Stelle ihre Gyro- und Mod-Einstellungen über ihre Zeile ein.",
+    "es": "Un preajuste vacío empieza con los ajustes predeterminados de Gyro4All. Configura sus ajustes de giroscopio y mod desde su fila.",
+    "it": "Un preset vuoto parte dalle impostazioni predefinite di Gyro4All. Imposta le sue impostazioni gyro e mod dalla sua riga.",
+    "pt": "Uma predefinição vazia começa com as configurações padrão do Gyro4All. Defina suas configurações de giroscópio e mod a partir da linha dela.",
+    "ru": "Пустой пресет начинается со стандартных настроек Gyro4All. Задайте настройки гироскопа и мода в его строке.",
+    "zh-CN": "空预设以 Gyro4All 的默认设置为起点。可在其所在行设置陀螺仪和模组设置。"
+  },
+  "Back to the parent's value": {
+    "fr": "Revenir à la valeur de la vue parente",
+    "de": "Zurück zum Wert der übergeordneten Ansicht",
+    "es": "Volver al valor de la vista principal",
+    "it": "Torna al valore della vista padre",
+    "pt": "Voltar ao valor da visualização pai",
+    "ru": "Вернуть значение родительского вида",
+    "zh-CN": "恢复为父视图的值"
+  },
+  "Button": {
+    "fr": "Bouton",
+    "de": "Taste",
+    "es": "Botón",
+    "it": "Pulsante",
+    "pt": "Botão",
+    "ru": "Кнопка",
+    "zh-CN": "按键"
+  },
+  "Camera": {
+    "fr": "Caméra",
+    "de": "Kamera",
+    "es": "Cámara",
+    "it": "Visuale",
+    "pt": "Câmera",
+    "ru": "Камера",
+    "zh-CN": "摄像机"
+  },
+  "Choose a parent view.": {
+    "fr": "Choisissez une vue parente.",
+    "de": "Wähle eine übergeordnete Ansicht.",
+    "es": "Elige una vista principal.",
+    "it": "Scegli una vista padre.",
+    "pt": "Escolha uma visualização pai.",
+    "ru": "Выберите родительский вид.",
+    "zh-CN": "请选择父视图。"
+  },
+  "Controller menu shortcut (Back + Start)": {
+    "fr": "Raccourci du menu à la manette (Back + Start)",
+    "de": "Controller-Menü-Kürzel (Back + Start)",
+    "es": "Atajo de menú del mando (Back + Start)",
+    "it": "Scorciatoia menu del controller (Back + Start)",
+    "pt": "Atalho de menu do controle (Back + Start)",
+    "ru": "Горячая клавиша меню контроллера (Back + Start)",
+    "zh-CN": "手柄菜单快捷键（Back + Start）"
+  },
+  "Could not open {0}.": {
+    "fr": "Impossible d'ouvrir {0}.",
+    "de": "{0} konnte nicht geöffnet werden.",
+    "es": "No se ha podido abrir {0}.",
+    "it": "Impossibile aprire {0}.",
+    "pt": "Não foi possível abrir {0}.",
+    "ru": "Не удалось открыть {0}.",
+    "zh-CN": "无法打开 {0}。"
+  },
+  "Create": {
+    "fr": "Créer",
+    "de": "Erstellen",
+    "es": "Crear",
+    "it": "Crea",
+    "pt": "Criar",
+    "ru": "Создать",
+    "zh-CN": "创建"
+  },
+  "Edit gyro sensitivity, activators, and mod settings here or in the game's panel.": {
+    "fr": "Modifiez la sensibilité du gyro, les activateurs et les réglages du mod ici ou dans le panneau du jeu.",
+    "de": "Bearbeite Gyro-Empfindlichkeit, Aktivatoren und Mod-Einstellungen hier oder im Panel des Spiels.",
+    "es": "Edita la sensibilidad del giroscopio, los activadores y los ajustes del mod aquí o en el panel del juego.",
+    "it": "Modifica sensibilità del giroscopio, attivatori e impostazioni della mod qui o nel pannello del gioco.",
+    "pt": "Edite a sensibilidade do giroscópio, os ativadores e as configurações do mod aqui ou no painel do jogo.",
+    "ru": "Настраивайте чувствительность гироскопа, активаторы и параметры мода здесь или в панели игры.",
+    "zh-CN": "可在此处或游戏内面板中编辑陀螺仪灵敏度、激活方式和模组设置。"
+  },
+  "Edit its settings now?": {
+    "fr": "Modifier ses réglages maintenant ?",
+    "de": "Einstellungen jetzt bearbeiten?",
+    "es": "¿Editar sus ajustes ahora?",
+    "it": "Modificare ora le sue impostazioni?",
+    "pt": "Editar as configurações agora?",
+    "ru": "Изменить его настройки сейчас?",
+    "zh-CN": "现在编辑其设置吗？"
+  },
+  "Enables this view while a button is held or toggled. It needs both a button and a mode.": {
+    "fr": "Active cette vue lorsqu'un bouton est maintenu ou basculé. Il faut un bouton et un mode.",
+    "de": "Aktiviert diese Ansicht, solange eine Taste gehalten oder umgeschaltet wird. Es braucht sowohl eine Taste als auch einen Modus.",
+    "es": "Activa esta vista mientras se mantiene o alterna un botón. Necesita tanto un botón como un modo.",
+    "it": "Attiva questa vista mentre un pulsante è tenuto premuto o alternato. Servono sia un pulsante sia una modalità.",
+    "pt": "Ativa esta visualização enquanto um botão é segurado ou alternado. Precisa de um botão e de um modo.",
+    "ru": "Включает этот вид, пока кнопка удерживается или переключена. Нужны и кнопка, и режим.",
+    "zh-CN": "按住或切换按键时启用此视图。需要同时指定按键和方式。"
+  },
+  "Enter a view ID from 2 up.": {
+    "fr": "Saisissez un ID de vue à partir de 2.",
+    "de": "Gib eine Ansichts-ID ab 2 ein.",
+    "es": "Introduce un ID de vista a partir de 2.",
+    "it": "Inserisci un ID vista da 2 in su.",
+    "pt": "Digite um ID de visualização a partir de 2.",
+    "ru": "Введите ID вида от 2 и выше.",
+    "zh-CN": "请输入 2 或更大的视图 ID。"
+  },
+  "General": {
+    "fr": "Général",
+    "de": "Allgemein",
+    "es": "General",
+    "it": "Generale",
+    "pt": "Geral",
+    "ru": "Общие",
+    "zh-CN": "通用"
+  },
+  "Gyro settings": {
+    "fr": "Réglages du gyro",
+    "de": "Gyro-Einstellungen",
+    "es": "Ajustes del giroscopio",
+    "it": "Impostazioni giroscopio",
+    "pt": "Configurações do giroscópio",
+    "ru": "Настройки гироскопа",
+    "zh-CN": "陀螺仪设置"
+  },
+  "Gyro settings saved for preset {0}.": {
+    "fr": "Réglages du gyro enregistrés pour le préréglage {0}.",
+    "de": "Gyro-Einstellungen für die Voreinstellung {0} gespeichert.",
+    "es": "Ajustes del giroscopio guardados para el preajuste {0}.",
+    "it": "Impostazioni del giroscopio salvate per il preset {0}.",
+    "pt": "Configurações do giroscópio salvas para a predefinição {0}.",
+    "ru": "Настройки гироскопа сохранены для пресета {0}.",
+    "zh-CN": "陀螺仪设置已保存到预设 {0}。"
+  },
+  "Gyro settings: {0}": {
+    "fr": "Réglages du gyro : {0}",
+    "de": "Gyro-Einstellungen: {0}",
+    "es": "Ajustes del giroscopio: {0}",
+    "it": "Impostazioni giroscopio: {0}",
+    "pt": "Configurações do giroscópio: {0}",
+    "ru": "Настройки гироскопа: {0}",
+    "zh-CN": "陀螺仪设置：{0}"
+  },
+  "Gyro...": {
+    "fr": "Gyro...",
+    "de": "Gyro...",
+    "es": "Giroscopio...",
+    "it": "Giroscopio...",
+    "pt": "Giroscópio...",
+    "ru": "Гироскоп...",
+    "zh-CN": "陀螺仪..."
+  },
+  "Gyro4All settings saved for preset {0}.": {
+    "fr": "Réglages de Gyro4All enregistrés pour le préréglage {0}.",
+    "de": "Gyro4All-Einstellungen für die Voreinstellung {0} gespeichert.",
+    "es": "Ajustes de Gyro4All guardados para el preajuste {0}.",
+    "it": "Impostazioni di Gyro4All salvate per il preset {0}.",
+    "pt": "Configurações do Gyro4All salvas para a predefinição {0}.",
+    "ru": "Настройки Gyro4All сохранены для пресета {0}.",
+    "zh-CN": "Gyro4All 设置已保存到预设 {0}。"
+  },
+  "Inherit": {
+    "fr": "Hériter",
+    "de": "Erben",
+    "es": "Heredar",
+    "it": "Eredita",
+    "pt": "Herdar",
+    "ru": "Наследовать",
+    "zh-CN": "继承"
+  },
+  "Inherit {0}": {
+    "fr": "Hériter de {0}",
+    "de": "{0} übernehmen",
+    "es": "Heredar {0}",
+    "it": "Eredita {0}",
+    "pt": "Herdar {0}",
+    "ru": "Наследовать {0}",
+    "zh-CN": "继承 {0}"
+  },
+  "Inherited from {0}": {
+    "fr": "Hérité de {0}",
+    "de": "Geerbt von {0}",
+    "es": "Heredado de {0}",
+    "it": "Ereditato da {0}",
+    "pt": "Herdado de {0}",
+    "ru": "Унаследовано от {0}",
+    "zh-CN": "继承自 {0}"
+  },
+  "Inherits from {0}": {
+    "fr": "Hérite de {0}",
+    "de": "Erbt von {0}",
+    "es": "Hereda de {0}",
+    "it": "Eredita da {0}",
+    "pt": "Herda de {0}",
+    "ru": "Наследует от {0}",
+    "zh-CN": "继承自 {0}"
+  },
+  "Install it to see Gyro4All's settings panel inside Vulkan games on Linux.": {
+    "fr": "Installez-la pour voir le panneau de réglages de Gyro4All dans les jeux Vulkan sous Linux.",
+    "de": "Installiere sie, um das Einstellungs-Panel von Gyro4All in Vulkan-Spielen unter Linux zu sehen.",
+    "es": "Instálala para ver el panel de ajustes de Gyro4All dentro de juegos Vulkan en Linux.",
+    "it": "Installalo per vedere il pannello di impostazioni di Gyro4All nei giochi Vulkan su Linux.",
+    "pt": "Instale-a para ver o painel de configurações do Gyro4All dentro de jogos Vulkan no Linux.",
+    "ru": "Установите его, чтобы видеть панель настроек Gyro4All в играх на Vulkan в Linux.",
+    "zh-CN": "安装后即可在 Linux 的 Vulkan 游戏内看到 Gyro4All 设置面板。"
+  },
+  "Install the layer": {
+    "fr": "Installer la couche",
+    "de": "Layer installieren",
+    "es": "Instalar la capa",
+    "it": "Installa il layer",
+    "pt": "Instalar a camada",
+    "ru": "Установить слой",
+    "zh-CN": "安装该层"
+  },
+  "Installed": {
+    "fr": "Installée",
+    "de": "Installiert",
+    "es": "Instalada",
+    "it": "Installato",
+    "pt": "Instalada",
+    "ru": "Установлено",
+    "zh-CN": "已安装"
+  },
+  "Later": {
+    "fr": "Plus tard",
+    "de": "Später",
+    "es": "Más tarde",
+    "it": "Più tardi",
+    "pt": "Mais tarde",
+    "ru": "Позже",
+    "zh-CN": "稍后"
+  },
+  "Layer library:": {
+    "fr": "Bibliothèque de la couche :",
+    "de": "Layer-Bibliothek:",
+    "es": "Biblioteca de la capa:",
+    "it": "Libreria del layer:",
+    "pt": "Biblioteca da camada:",
+    "ru": "Библиотека слоя:",
+    "zh-CN": "层库："
+  },
+  "Manifest:": {
+    "fr": "Manifeste :",
+    "de": "Manifest:",
+    "es": "Manifiesto:",
+    "it": "Manifest:",
+    "pt": "Manifesto:",
+    "ru": "Манифест:",
+    "zh-CN": "清单："
+  },
+  "Menu shortcut": {
+    "fr": "Raccourci du menu",
+    "de": "Menü-Kürzel",
+    "es": "Atajo de menú",
+    "it": "Scorciatoia menu",
+    "pt": "Atalho de menu",
+    "ru": "Горячая клавиша меню",
+    "zh-CN": "菜单快捷键"
+  },
+  "Mod settings": {
+    "fr": "Réglages du mod",
+    "de": "Mod-Einstellungen",
+    "es": "Ajustes del mod",
+    "it": "Impostazioni della mod",
+    "pt": "Configurações do mod",
+    "ru": "Настройки мода",
+    "zh-CN": "模组设置"
+  },
+  "Mod...": {
+    "fr": "Mod...",
+    "de": "Mod...",
+    "es": "Mod...",
+    "it": "Mod...",
+    "pt": "Mod...",
+    "ru": "Мод...",
+    "zh-CN": "模组..."
+  },
+  "New preset...": {
+    "fr": "Nouveau préréglage...",
+    "de": "Neue Voreinstellung...",
+    "es": "Nuevo preajuste...",
+    "it": "Nuovo preset...",
+    "pt": "Nova predefinição...",
+    "ru": "Новый пресет...",
+    "zh-CN": "新预设..."
+  },
+  "Outdated": {
+    "fr": "Obsolète",
+    "de": "Veraltet",
+    "es": "Desactualizada",
+    "it": "Obsoleto",
+    "pt": "Desatualizada",
+    "ru": "Устарело",
+    "zh-CN": "已过时"
+  },
+  "Overridden": {
+    "fr": "Modifié",
+    "de": "Überschrieben",
+    "es": "Sobrescrito",
+    "it": "Sovrascritto",
+    "pt": "Substituído",
+    "ru": "Переопределено",
+    "zh-CN": "已覆盖"
+  },
+  "Panel language": {
+    "fr": "Langue du panneau",
+    "de": "Panel-Sprache",
+    "es": "Idioma del panel",
+    "it": "Lingua del pannello",
+    "pt": "Idioma do painel",
+    "ru": "Язык панели",
+    "zh-CN": "面板语言"
+  },
+  "Parent view": {
+    "fr": "Vue parente",
+    "de": "Übergeordnete Ansicht",
+    "es": "Vista principal",
+    "it": "Vista padre",
+    "pt": "Visualização pai",
+    "ru": "Родительский вид",
+    "zh-CN": "父视图"
+  },
+  "Preset {0} created": {
+    "fr": "Préréglage {0} créé",
+    "de": "Voreinstellung {0} erstellt",
+    "es": "Preajuste {0} creado",
+    "it": "Preset {0} creato",
+    "pt": "Predefinição {0} criada",
+    "ru": "Пресет {0} создан",
+    "zh-CN": "预设 {0} 已创建"
+  },
+  "Profile activator (Gyro4All.ini)": {
+    "fr": "Activateur du profil (Gyro4All.ini)",
+    "de": "Profil-Aktivator (Gyro4All.ini)",
+    "es": "Activador del perfil (Gyro4All.ini)",
+    "it": "Attivatore del profilo (Gyro4All.ini)",
+    "pt": "Ativador do perfil (Gyro4All.ini)",
+    "ru": "Активатор профиля (Gyro4All.ini)",
+    "zh-CN": "配置激活方式（Gyro4All.ini）"
+  },
+  "Profile activator: \"{0}\" isn't a button name.": {
+    "fr": "Activateur du profil : \"{0}\" n'est pas un nom de bouton.",
+    "de": "Profil-Aktivator: \"{0}\" ist kein Tastenname.",
+    "es": "Activador del perfil: \"{0}\" no es el nombre de un botón.",
+    "it": "Attivatore del profilo: \"{0}\" non è il nome di un pulsante.",
+    "pt": "Ativador do perfil: \"{0}\" não é o nome de um botão.",
+    "ru": "Активатор профиля: \"{0}\" не является именем кнопки.",
+    "zh-CN": "配置激活方式：“{0}”不是按键名称。"
+  },
+  "Profile activator: mode must be Hold or Toggle.": {
+    "fr": "Activateur du profil : le mode doit être Maintenir ou Basculer.",
+    "de": "Profil-Aktivator: Modus muss Halten oder Umschalten sein.",
+    "es": "Activador del perfil: el modo debe ser Mantener o Alternar.",
+    "it": "Attivatore del profilo: la modalità deve essere Tieni premuto o Alterna.",
+    "pt": "Ativador do perfil: o modo deve ser Segurar ou Alternar.",
+    "ru": "Активатор профиля: режим должен быть «Удерживать» или «Переключать».",
+    "zh-CN": "配置激活方式：方式必须为“按住”或“切换”。"
+  },
+  "Profile button": {
+    "fr": "Bouton du profil",
+    "de": "Profil-Taste",
+    "es": "Botón del perfil",
+    "it": "Pulsante del profilo",
+    "pt": "Botão do perfil",
+    "ru": "Кнопка профиля",
+    "zh-CN": "配置按键"
+  },
+  "Profile mode": {
+    "fr": "Mode du profil",
+    "de": "Profil-Modus",
+    "es": "Modo del perfil",
+    "it": "Modalità del profilo",
+    "pt": "Modo do perfil",
+    "ru": "Режим профиля",
+    "zh-CN": "配置方式"
+  },
+  "Remove the layer": {
+    "fr": "Retirer la couche",
+    "de": "Layer entfernen",
+    "es": "Quitar la capa",
+    "it": "Rimuovi il layer",
+    "pt": "Remover a camada",
+    "ru": "Удалить слой",
+    "zh-CN": "移除该层"
+  },
+  "Start this game from its own launcher: it would not run in its own environment from here.": {
+    "fr": "Lancez ce jeu depuis son propre lanceur : il ne s'exécuterait pas dans son propre environnement d'ici.",
+    "de": "Starte dieses Spiel über seinen eigenen Launcher: Von hier aus würde es nicht in seiner eigenen Umgebung laufen.",
+    "es": "Inicia este juego desde su propio lanzador: desde aquí no se ejecutaría en su propio entorno.",
+    "it": "Avvia questo gioco dal suo launcher: da qui non verrebbe eseguito nel proprio ambiente.",
+    "pt": "Inicie este jogo pelo próprio lançador: daqui ele não rodaria no próprio ambiente.",
+    "ru": "Запускайте эту игру через её собственный лаунчер: отсюда она не запустится в своей среде.",
+    "zh-CN": "请从游戏自己的启动器启动：从这里启动时它无法运行在自己的环境中。"
+  },
+  "Status: {0}": {
+    "fr": "État : {0}",
+    "de": "Status: {0}",
+    "es": "Estado: {0}",
+    "it": "Stato: {0}",
+    "pt": "Status: {0}",
+    "ru": "Состояние: {0}",
+    "zh-CN": "状态：{0}"
+  },
+  "The Vulkan overlay layer could not be changed: {0}": {
+    "fr": "La couche de superposition Vulkan n'a pas pu être modifiée : {0}",
+    "de": "Der Vulkan-Overlay-Layer konnte nicht geändert werden: {0}",
+    "es": "No se ha podido cambiar la capa de superposición Vulkan: {0}",
+    "it": "Non è stato possibile modificare il layer overlay Vulkan: {0}",
+    "pt": "Não foi possível alterar a camada de sobreposição Vulkan: {0}",
+    "ru": "Не удалось изменить слой оверлея Vulkan: {0}",
+    "zh-CN": "无法更改 Vulkan 叠加层：{0}"
+  },
+  "The Vulkan overlay layer draws Gyro4All's settings panel inside Vulkan games on Linux, without a separate window.": {
+    "fr": "La couche de superposition Vulkan dessine le panneau de réglages de Gyro4All dans les jeux Vulkan sous Linux, sans fenêtre séparée.",
+    "de": "Der Vulkan-Overlay-Layer zeichnet das Einstellungs-Panel von Gyro4All in Vulkan-Spielen unter Linux, ohne separates Fenster.",
+    "es": "La capa de superposición Vulkan dibuja el panel de ajustes de Gyro4All dentro de juegos Vulkan en Linux, sin una ventana aparte.",
+    "it": "Il layer overlay Vulkan disegna il pannello di impostazioni di Gyro4All nei giochi Vulkan su Linux, senza una finestra separata.",
+    "pt": "A camada de sobreposição Vulkan desenha o painel de configurações do Gyro4All dentro de jogos Vulkan no Linux, sem uma janela separada.",
+    "ru": "Слой оверлея Vulkan рисует панель настроек Gyro4All в играх на Vulkan в Linux, без отдельного окна.",
+    "zh-CN": "Vulkan 叠加层可在 Linux 的 Vulkan 游戏内绘制 Gyro4All 设置面板，无需单独窗口。"
+  },
+  "The Vulkan overlay layer is outdated": {
+    "fr": "La couche de superposition Vulkan est obsolète",
+    "de": "Der Vulkan-Overlay-Layer ist veraltet",
+    "es": "La capa de superposición Vulkan está desactualizada",
+    "it": "Il layer overlay Vulkan è obsoleto",
+    "pt": "A camada de sobreposição Vulkan está desatualizada",
+    "ru": "Слой оверлея Vulkan устарел",
+    "zh-CN": "Vulkan 叠加层已过时"
+  },
+  "The Vulkan overlay layer isn't installed": {
+    "fr": "La couche de superposition Vulkan n'est pas installée",
+    "de": "Der Vulkan-Overlay-Layer ist nicht installiert",
+    "es": "La capa de superposición Vulkan no está instalada",
+    "it": "Il layer overlay Vulkan non è installato",
+    "pt": "A camada de sobreposição Vulkan não está instalada",
+    "ru": "Слой оверлея Vulkan не установлен",
+    "zh-CN": "未安装 Vulkan 叠加层"
+  },
+  "The layer files are missing from the manager's payload.": {
+    "fr": "Les fichiers de la couche manquent dans le payload du Manager.",
+    "de": "Die Layer-Dateien fehlen im Payload des Managers.",
+    "es": "Faltan los archivos de la capa en el payload del Manager.",
+    "it": "I file del layer mancano dal payload del Manager.",
+    "pt": "Os arquivos da camada estão faltando no payload do Manager.",
+    "ru": "Файлы слоя отсутствуют в payload Manager.",
+    "zh-CN": "Manager 的 payload 中缺少该层的文件。"
+  },
+  "The menu shortcut must be None or F1 to F24.": {
+    "fr": "Le raccourci du menu doit être Aucune ou F1 à F24.",
+    "de": "Das Menü-Kürzel muss Keine oder F1 bis F24 sein.",
+    "es": "El atajo de menú debe ser Ninguna o F1 a F24.",
+    "it": "La scorciatoia del menu deve essere Nessuno o da F1 a F24.",
+    "pt": "O atalho de menu deve ser Nenhuma ou F1 a F24.",
+    "ru": "Горячая клавиша меню должна быть «Нет» или от F1 до F24.",
+    "zh-CN": "菜单快捷键必须为“无”或 F1 到 F24。"
+  },
+  "The trigger threshold must be between 1 and 100 percent.": {
+    "fr": "Le seuil de la gâchette doit être compris entre 1 et 100 pour cent.",
+    "de": "Die Trigger-Schwelle muss zwischen 1 und 100 Prozent liegen.",
+    "es": "El umbral del gatillo debe estar entre 1 y 100 por ciento.",
+    "it": "La soglia del grilletto deve essere tra 1 e 100 percento.",
+    "pt": "O limiar do gatilho deve estar entre 1 e 100 por cento.",
+    "ru": "Порог триггера должен быть от 1 до 100 процентов.",
+    "zh-CN": "扳机阈值必须在 1 到 100 之间。"
+  },
+  "This game's profile was replaced by the new one. If you had edited it, your copy is {0}, in {1}.": {
+    "fr": "Le profil de ce jeu a été remplacé par le nouveau. Si vous l'aviez modifié, votre copie est {0}, dans {1}.",
+    "de": "Das Profil dieses Spiels wurde durch das neue ersetzt. Falls du es bearbeitet hattest, ist deine Kopie {0}, in {1}.",
+    "es": "El perfil de este juego se ha sustituido por el nuevo. Si lo habías editado, tu copia es {0}, en {1}.",
+    "it": "Il profilo di questo gioco è stato sostituito da quello nuovo. Se lo avevi modificato, la tua copia è {0}, in {1}.",
+    "pt": "O perfil deste jogo foi substituído pelo novo. Se você o tinha editado, sua cópia é {0}, em {1}.",
+    "ru": "Профиль этой игры заменён новым. Если вы его изменяли, ваша копия — {0}, в {1}.",
+    "zh-CN": "此游戏的配置文件已被新文件替换。如果你编辑过它，你的副本为 {0}，位于 {1}。"
+  },
+  "Unavailable": {
+    "fr": "Indisponible",
+    "de": "Nicht verfügbar",
+    "es": "No disponible",
+    "it": "Non disponibile",
+    "pt": "Indisponível",
+    "ru": "Недоступно",
+    "zh-CN": "不可用"
+  },
+  "Update the layer": {
+    "fr": "Mettre à jour la couche",
+    "de": "Layer aktualisieren",
+    "es": "Actualizar la capa",
+    "it": "Aggiorna il layer",
+    "pt": "Atualizar a camada",
+    "ru": "Обновить слой",
+    "zh-CN": "更新该层"
+  },
+  "View ID": {
+    "fr": "ID de vue",
+    "de": "Ansichts-ID",
+    "es": "ID de vista",
+    "it": "ID vista",
+    "pt": "ID de visualização",
+    "ru": "ID вида",
+    "zh-CN": "视图 ID"
+  },
+  "View {0}": {
+    "fr": "Vue {0}",
+    "de": "Ansicht {0}",
+    "es": "Vista {0}",
+    "it": "Vista {0}",
+    "pt": "Visualização {0}",
+    "ru": "Вид {0}",
+    "zh-CN": "视图 {0}"
+  },
+  "View {0} already exists.": {
+    "fr": "La vue {0} existe déjà.",
+    "de": "Ansicht {0} existiert bereits.",
+    "es": "La vista {0} ya existe.",
+    "it": "La vista {0} esiste già.",
+    "pt": "A visualização {0} já existe.",
+    "ru": "Вид {0} уже существует.",
+    "zh-CN": "视图 {0} 已存在。"
+  },
+  "Vulkan overlay layer": {
+    "fr": "Couche de superposition Vulkan",
+    "de": "Vulkan-Overlay-Layer",
+    "es": "Capa de superposición Vulkan",
+    "it": "Layer overlay Vulkan",
+    "pt": "Camada de sobreposição Vulkan",
+    "ru": "Слой оверлея Vulkan",
+    "zh-CN": "Vulkan 叠加层"
+  },
+  "Vulkan overlay layer installed.": {
+    "fr": "Couche de superposition Vulkan installée.",
+    "de": "Vulkan-Overlay-Layer installiert.",
+    "es": "Capa de superposición Vulkan instalada.",
+    "it": "Layer overlay Vulkan installato.",
+    "pt": "Camada de sobreposição Vulkan instalada.",
+    "ru": "Слой оверлея Vulkan установлен.",
+    "zh-CN": "Vulkan 叠加层已安装。"
+  },
+  "Vulkan overlay layer removed.": {
+    "fr": "Couche de superposition Vulkan retirée.",
+    "de": "Vulkan-Overlay-Layer entfernt.",
+    "es": "Capa de superposición Vulkan quitada.",
+    "it": "Layer overlay Vulkan rimosso.",
+    "pt": "Camada de sobreposição Vulkan removida.",
+    "ru": "Слой оверлея Vulkan удалён.",
+    "zh-CN": "Vulkan 叠加层已移除。"
+  },
+  "Vulkan overlay layer...": {
+    "fr": "Couche de superposition Vulkan...",
+    "de": "Vulkan-Overlay-Layer...",
+    "es": "Capa de superposición Vulkan...",
+    "it": "Layer overlay Vulkan...",
+    "pt": "Camada de sobreposição Vulkan...",
+    "ru": "Слой оверлея Vulkan...",
+    "zh-CN": "Vulkan 叠加层..."
+  },
+  "default": {
+    "fr": "défaut",
+    "de": "Standard",
+    "es": "predeterminado",
+    "it": "predefinito",
+    "pt": "padrão",
+    "ru": "по умолчанию",
+    "zh-CN": "默认"
+  },
+  "gyrolib.ini will be created with Gyro4All defaults when you save.": {
+    "fr": "gyrolib.ini sera créé avec les valeurs par défaut de Gyro4All à l'enregistrement.",
+    "de": "gyrolib.ini wird beim Speichern mit den Gyro4All-Standardwerten erstellt.",
+    "es": "gyrolib.ini se creará con los valores predeterminados de Gyro4All al guardar.",
+    "it": "gyrolib.ini verrà creato con i valori predefiniti di Gyro4All al salvataggio.",
+    "pt": "gyrolib.ini será criado com os padrões do Gyro4All ao salvar.",
+    "ru": "gyrolib.ini будет создан со значениями Gyro4All по умолчанию при сохранении.",
+    "zh-CN": "保存时将按 Gyro4All 默认值创建 gyrolib.ini。"
+  },
+  "{0} has an invalid value.": {
+    "fr": "{0} a une valeur non valide.",
+    "de": "{0} hat einen ungültigen Wert.",
+    "es": "{0} tiene un valor no válido.",
+    "it": "{0} ha un valore non valido.",
+    "pt": "{0} tem um valor inválido.",
+    "ru": "Для {0} указано недопустимое значение.",
+    "zh-CN": "{0} 的值无效。"
+  },
+  "{0} must be between {1} and {2}.": {
+    "fr": "{0} doit être compris entre {1} et {2}.",
+    "de": "{0} muss zwischen {1} und {2} liegen.",
+    "es": "{0} debe estar entre {1} y {2}.",
+    "it": "{0} deve essere tra {1} e {2}.",
+    "pt": "{0} deve estar entre {1} e {2}.",
+    "ru": "{0} должно быть от {1} до {2}.",
+    "zh-CN": "{0} 必须介于 {1} 和 {2} 之间。"
+  },
+  "{0} saved controller calibration(s) and {1} unknown key(s) are preserved as they are.": {
+    "fr": "{0} calibration(s) de manette enregistrée(s) et {1} clé(s) inconnue(s) sont conservées telles quelles.",
+    "de": "{0} gespeicherte Controller-Kalibrierung(en) und {1} unbekannte(r) Schlüssel werden unverändert beibehalten.",
+    "es": "Se conservan tal cual {0} calibración(es) de mando guardada(s) y {1} clave(s) desconocida(s).",
+    "it": "{0} calibrazione(i) del controller salvate e {1} chiave(i) sconosciute vengono mantenute così come sono.",
+    "pt": "{0} calibração(ões) de controle salva(s) e {1} chave(s) desconhecida(s) são preservadas como estão.",
+    "ru": "Сохранённые калибровки контроллера ({0}) и неизвестные ключи ({1}) остаются без изменений.",
+    "zh-CN": "将原样保留已保存的 {0} 个手柄校准和 {1} 个未知键。"
+  },
+  "Extra sensitivity tab in the in-game panel. It needs both its button and its mode.": {
+    "fr": "Onglet de sensibilité supplémentaire dans le panneau du jeu. Il nécessite à la fois son bouton et son mode.",
+    "de": "Zusätzlicher Empfindlichkeits-Tab im Panel des Spiels. Es braucht sowohl seine Taste als auch seinen Modus.",
+    "es": "Pestaña de sensibilidad adicional en el panel del juego. Necesita tanto su botón como su modo.",
+    "it": "Scheda di sensibilità aggiuntiva nel pannello del gioco. Servono sia il suo pulsante sia la sua modalità.",
+    "pt": "Aba de sensibilidade extra no painel do jogo. Precisa tanto do botão quanto do modo.",
+    "ru": "Дополнительная вкладка чувствительности в панели игры. Ей нужны и кнопка, и режим.",
+    "zh-CN": "游戏内面板中的额外灵敏度标签页。需要同时指定其按键和方式。"
   }
 }

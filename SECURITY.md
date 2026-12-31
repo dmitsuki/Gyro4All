@@ -11,4 +11,4 @@ Gyro4All releases currently being supported with security updates:
 
 ## Reporting a Vulnerability
 
-Open an issue including "Security vulnerability" in the title and will be addressed ASAP with higher priority: https://github.com/gfgerard/Gyro4All/issues
+Open an issue including "Security vulnerability" in the title and will be addressed ASAP with higher priority: https://github.com/dmitsuki/Gyro4All/issues

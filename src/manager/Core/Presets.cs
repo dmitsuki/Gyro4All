@@ -26,6 +26,9 @@ public static class Presets
     /// <summary>Its files are there: they can be deleted by hand.</summary>
     public static bool Usable(string root, Preset preset) => Installer.HasSettings(DirOf(root, preset));
 
+    /// <summary>Its folder exists, with its settings files or not.</summary>
+    public static bool Exists(string root, Preset preset) => Directory.Exists(DirOf(root, preset));
+
     /// <summary>The name as it is kept: no spaces at the ends, one between words, at most <see cref="MaxName"/> characters.</summary>
     public static string Clean(string? name)
     {
@@ -45,6 +48,23 @@ public static class Presets
             if (!seen.Add(name)) return TrF($"There is already a preset called {name}.");
         }
         return "";
+    }
+
+    /// <summary>Creates a new preset with Gyro4All's default gyrolib.ini and an empty Gyro4All.ini.</summary>
+    public static Preset CreateEmpty(ManagerSettings settings, string root, string name, string language = "en")
+    {
+        if (Problem([.. settings.Presets.Select(p => p.Name), name]) is { Length: > 0 } problem) throw new UserError(problem);
+        var preset = new Preset { Name = Clean(name), Folder = NewFolder() };
+        var dir = DirOf(root, preset);
+        Directory.CreateDirectory(dir);
+        GyroLibIni.CreateDefault(language).SaveToDir(dir);
+        GameSettings.SaveToDir(dir, new Dictionary<string, string>());
+        Change(settings, root, () =>
+        {
+            settings.Presets.Add(preset);
+            settings.LastPreset = preset.Folder;
+        });
+        return preset;
     }
 
     /// <summary>Saves the game's settings under this name: a new preset, or the one that has the name.</summary>

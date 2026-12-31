@@ -31,7 +31,10 @@ public sealed class Scanner(Catalog catalog, ManagerSettings settings)
         _games.Clear();
         var delivered = 0;
         // One store's broken or unreadable record must not hide the other stores' games.
-        foreach (Action store in (Action[])[Steam, Epic, Gog, Xbox, RegistryStores, UserFolders]) Try(store.Method.Name, store);
+        Action[] stores = OperatingSystem.IsWindows() ? [Steam, Epic, Gog, Xbox, RegistryStores, UserFolders]
+            : OperatingSystem.IsLinux() ? [Steam, Heroic, Lutris, Bottles, UserFolders]
+            : [Steam, UserFolders];
+        foreach (Action store in stores) Try(store.Method.Name, store);
         var (slowest, slowestTime) = ("", TimeSpan.Zero);
         // Several at a time: reading the folders is mostly waiting for the disk. One that may be another record of a game before it waits
         // for its turn: that game decides whether it is read at all.
@@ -105,7 +108,7 @@ public sealed class Scanner(Catalog catalog, ManagerSettings settings)
         if (a.SteamAppId.Length > 0 && a.SteamAppId == b.SteamAppId) return true;
         // Both are whole paths already (Add).
         var (outer, inner) = a.InstallDir.Length <= b.InstallDir.Length ? (a.InstallDir, b.InstallDir) : (b.InstallDir, a.InstallDir);
-        return inner.StartsWith(outer, StringComparison.OrdinalIgnoreCase) && (inner.Length == outer.Length || inner[outer.Length] == '\\');
+        return inner.StartsWith(outer, StringComparison.OrdinalIgnoreCase) && (inner.Length == outer.Length || inner[outer.Length] is '\\' or '/');
     }
 
     /// <summary>Finds the game's exe and folder and reads what is installed there. False when the folder holds no game.</summary>
@@ -130,7 +133,7 @@ public sealed class Scanner(Catalog catalog, ManagerSettings settings)
         game.Engine = ExeFinder.EngineOf(exe);
         game.Tested = row ?? catalog.FindByExe(exe);
         game.HasProfile = catalog.Profiles.Contains(game.ExeStem);
-        game.Rule = catalog.RuleFor(exe, exe.Contains("\\steamapps\\", StringComparison.OrdinalIgnoreCase) ? "Steam" : game.Store);
+        game.Rule = catalog.RuleFor(exe, exe.Replace('\\', '/').Contains("/steamapps/", StringComparison.OrdinalIgnoreCase) ? "Steam" : game.Store);
         var dir = Path.GetDirectoryName(exe)!;
         var ruled = game.Rule is { Folder.Length: > 0 } rule ? Path.Combine(dir, rule.Folder) : dir;
         game.TargetDir = !game.FolderChosenByUser && Directory.Exists(ruled) ? ruled : dir;
@@ -142,7 +145,8 @@ public sealed class Scanner(Catalog catalog, ManagerSettings settings)
         if (SteamDir() is not { } steam) return;
         var file = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
         var libraries = (File.Exists(file) ? VdfValues(File.ReadAllText(file), "path") : []).Append(steam);
-        foreach (var library in libraries.Select(Wine.WindowsPath).Select(Text.FullDir).Distinct(StringComparer.OrdinalIgnoreCase))
+        var paths = Platform.IsLinux ? libraries : libraries.Select(Wine.WindowsPath);
+        foreach (var library in paths.Select(Text.FullDir).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var apps = Path.Combine(library, "steamapps");
             if (!Directory.Exists(apps)) continue;
@@ -158,12 +162,304 @@ public sealed class Scanner(Catalog catalog, ManagerSettings settings)
     }
 
     /// <summary>Under Wine, the registry's Steam is the prefix's stand-in, without the user's pictures: the Linux one goes first.</summary>
-    public static string? SteamDir() =>
-        Wine.Running && Wine.SteamDirs().FirstOrDefault(d => File.Exists(Path.Combine(d, "steamapps", "libraryfolders.vdf"))) is { } linux ? Text.FullDir(linux)
-        : Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) is string { Length: > 0 } dir && Directory.Exists(dir) ? Text.FullDir(dir) : null;
+    public static string? SteamDir()
+    {
+        if (Wine.SteamDirs().FirstOrDefault(d => File.Exists(Path.Combine(d, "steamapps", "libraryfolders.vdf"))) is { } linux)
+            return Text.FullDir(linux);
+        if (OperatingSystem.IsWindows()
+            && Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) is string { Length: > 0 } dir
+            && Directory.Exists(dir))
+            return Text.FullDir(dir);
+        return null;
+    }
+
+    void Heroic()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        string[] dirs =
+        [
+            Path.Combine(Platform.XdgConfigHome(), "heroic"),
+            Path.Combine(Platform.UserHome(), ".var", "app", "com.heroicgameslauncher.hgl", "config", "heroic"),
+        ];
+        foreach (var heroic in dirs.Where(Directory.Exists).Select(Text.FullDir).Distinct(StringComparer.Ordinal))
+        {
+            var titles = HeroicTitles(heroic);
+            Try("Heroic legendary", () => ReadHeroicInstalled(Path.Combine(heroic, "legendaryConfig", "legendary", "installed.json"), "legendary", titles));
+            Try("Heroic gog", () => ReadHeroicInstalled(Path.Combine(heroic, "gog_store", "installed.json"), "gog", titles));
+            Try("Heroic nile", () => ReadHeroicInstalled(Path.Combine(heroic, "nile_config", "nile", "installed.json"), "nile", titles));
+            Try("Heroic sideload", () => ReadHeroicInstalled(Path.Combine(heroic, "sideload_apps", "library.json"), "sideload", titles));
+        }
+    }
+
+    static Dictionary<string, string> HeroicTitles(string heroic)
+    {
+        var titles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var cache = Path.Combine(heroic, "store_cache");
+        if (!Directory.Exists(cache)) return titles;
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(cache, "*_library.json"))
+                Try($"Heroic {Path.GetFileName(file)}", () =>
+                {
+                    using var json = JsonDocument.Parse(File.ReadAllText(file));
+                    if (json.RootElement.ValueKind != JsonValueKind.Object) return;
+                    foreach (var property in json.RootElement.EnumerateObject())
+                    {
+                        if (property.Value.ValueKind != JsonValueKind.Array) continue;
+                        foreach (var game in property.Value.EnumerateArray())
+                        {
+                            var id = JsonText(game, "app_name", "appName", "id");
+                            var title = JsonText(game, "title", "name");
+                            if (id.Length > 0 && title.Length > 0) titles.TryAdd(id, title);
+                        }
+                    }
+                });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Write($"heroic store cache: {e.Message}");
+        }
+        return titles;
+    }
+
+    static string JsonText(JsonElement element, params string[] names)
+    {
+        if (element.ValueKind != JsonValueKind.Object) return "";
+        foreach (var property in element.EnumerateObject())
+        {
+            if (property.Value.ValueKind != JsonValueKind.String) continue;
+            if (!names.Any(n => string.Equals(n, property.Name, StringComparison.OrdinalIgnoreCase))) continue;
+            var value = property.Value.GetString();
+            if (!string.IsNullOrEmpty(value)) return value;
+        }
+        return "";
+    }
+
+    static List<(string Key, JsonElement Entry)> JsonEntries(JsonElement root)
+    {
+        var entries = new List<(string, JsonElement)>();
+        if (root.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var entry in root.EnumerateArray()) entries.Add(("", entry));
+            return entries;
+        }
+        if (root.ValueKind != JsonValueKind.Object) return entries;
+        foreach (var property in root.EnumerateObject())
+            if (property.Value.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var entry in property.Value.EnumerateArray()) entries.Add(("", entry));
+                return entries;
+            }
+        foreach (var property in root.EnumerateObject())
+            if (property.Value.ValueKind == JsonValueKind.Object) entries.Add((property.Name, property.Value));
+        return entries;
+    }
+
+    void ReadHeroicInstalled(string file, string runner, Dictionary<string, string> titles)
+    {
+        if (!File.Exists(file)) return;
+        using var json = JsonDocument.Parse(File.ReadAllText(file));
+        foreach (var (key, entry) in JsonEntries(json.RootElement))
+        {
+            if (entry.ValueKind != JsonValueKind.Object) continue;
+            var appName = JsonText(entry, "app_name", "appName", "id");
+            if (appName.Length == 0) appName = key;
+            if (appName.Length == 0) continue;
+            var install = entry.TryGetProperty("install", out var nested) && nested.ValueKind == JsonValueKind.Object ? nested : entry;
+            var dir = JsonText(install, "install_path", "installPath", "path");
+            if (dir.Length == 0) dir = JsonText(entry, "install_path", "installPath", "path");
+            if (dir.Length == 0) continue;
+            var title = JsonText(entry, "title", "name");
+            if (title.Length == 0) title = JsonText(install, "title", "name");
+            if (title.Length == 0) title = titles.GetValueOrDefault(appName, "");
+            if (title.Length == 0) title = appName;
+            Add(title, "Heroic", dir, $"heroic://launch/{runner}/{appName}", appName);
+        }
+    }
+
+    void Lutris()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string[] dataDirs =
+        [
+            Path.Combine(Platform.XdgDataHome(), "lutris"),
+            Path.Combine(Platform.UserHome(), ".var", "app", "net.lutris.Lutris", "data", "lutris"),
+        ];
+        foreach (var data in dataDirs.Distinct(StringComparer.Ordinal))
+        {
+            var db = Path.Combine(data, "pga.db");
+            if (!File.Exists(db)) continue;
+            try
+            {
+                const string sql = "SELECT name, slug, runner, directory FROM games WHERE installed = 1 AND runner IN ('wine', 'proton')";
+                foreach (var row in Pictures.Sqlite.Rows(db, sql, 4))
+                {
+                    var (name, slug, dir) = (row[0], row[1], row[3]);
+                    if (slug.Length == 0) slug = Path.GetFileNameWithoutExtension(Text.FullDir(dir));
+                    if (slug.Length > 0 && name.Trim().Length > 0 && Directory.Exists(dir)) seen.Add(slug);
+                    Add(name, "Lutris", dir, slug.Length > 0 ? $"lutris:rungame/{slug}" : "", slug);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Write($"lutris database: {e.Message}");
+            }
+        }
+        string[] configDirs =
+        [
+            Path.Combine(Platform.XdgConfigHome(), "lutris", "games"),
+            Path.Combine(Platform.UserHome(), ".var", "app", "net.lutris.Lutris", "config", "lutris", "games"),
+        ];
+        foreach (var dir in configDirs.Distinct(StringComparer.Ordinal))
+        {
+            if (!Directory.Exists(dir)) continue;
+            try { EachRecord(dir, "*.yml", file => ReadLutrisYml(file, seen)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Write($"lutris configs: {e.Message}");
+            }
+        }
+    }
+
+    void ReadLutrisYml(string file, HashSet<string> seen)
+    {
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in File.ReadLines(file))
+        {
+            var line = raw.Trim();
+            if (line.Length == 0 || line[0] is '#' or '-') continue;
+            var at = line.IndexOf(':');
+            if (at <= 0) continue;
+            var key = line[..at].Trim();
+            if (key.ToLowerInvariant() is not ("name" or "slug" or "runner" or "directory" or "exe")) continue;
+            var value = line[(at + 1)..].Trim();
+            if (value.Length >= 2 && value[0] == value[^1] && value[0] is '\'' or '"') value = value[1..^1];
+            values.TryAdd(key, value);
+        }
+        var runner = values.GetValueOrDefault("runner", "");
+        if (runner.Length > 0 && runner.ToLowerInvariant() is not ("wine" or "proton")) return;
+        var slug = values.GetValueOrDefault("slug", "");
+        if (slug.Length == 0) slug = Path.GetFileNameWithoutExtension(file);
+        if (slug.Length == 0 || seen.Contains(slug)) return;
+        var dir = values.GetValueOrDefault("directory", "");
+        if (dir.Length == 0 && values.GetValueOrDefault("exe", "") is { Length: > 0 } exe)
+            dir = Path.GetDirectoryName(exe.Replace('\\', '/')) ?? "";
+        if (dir.Length == 0 || !Directory.Exists(dir)) return;
+        var name = values.GetValueOrDefault("name", "");
+        if (name.Trim().Length == 0) name = slug;
+        seen.Add(slug);
+        Add(name, "Lutris", dir, $"lutris:rungame/{slug}", slug);
+    }
+
+    void Bottles()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        string[] roots =
+        [
+            Path.Combine(Platform.XdgDataHome(), "bottles", "bottles"),
+            Path.Combine(Platform.UserHome(), ".var", "app", "com.usebottles.bottles", "data", "bottles", "bottles"),
+        ];
+        foreach (var root in roots.Distinct(StringComparer.Ordinal))
+        {
+            if (!Directory.Exists(root)) continue;
+            try
+            {
+                foreach (var bottle in Directory.EnumerateDirectories(root))
+                {
+                    var yml = Path.Combine(bottle, "bottle.yml");
+                    if (!File.Exists(yml)) continue;
+                    Try($"Bottles {Path.GetFileName(bottle)}", () => ReadBottle(yml, bottle));
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Write($"bottles: {e.Message}");
+            }
+        }
+    }
+
+    void ReadBottle(string yml, string bottle)
+    {
+        foreach (var (name, path) in BottlePrograms(File.ReadLines(yml)))
+        {
+            var exe = ResolveBottlePath(bottle, path);
+            if (!exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
+            var dir = Path.GetDirectoryName(exe);
+            if (string.IsNullOrEmpty(dir)) continue;
+            Add(name.Length > 0 ? name : Path.GetFileNameWithoutExtension(exe), "Bottles", dir);
+        }
+    }
+
+    static string ResolveBottlePath(string bottle, string path)
+    {
+        var value = path.Trim();
+        if (value.Length == 0) return "";
+        var normalized = value.Replace('\\', '/');
+        if (normalized.Length >= 2 && char.IsLetter(normalized[0]) && normalized[1] == ':')
+        {
+            if (char.ToLowerInvariant(normalized[0]) != 'c') return "";
+            return Path.Combine(bottle, "drive_c", normalized[2..].TrimStart('/'));
+        }
+        return Path.IsPathRooted(normalized) ? normalized : Path.Combine(bottle, "drive_c", normalized);
+    }
+
+    static List<(string Name, string Path)> BottlePrograms(IEnumerable<string> lines)
+    {
+        var programs = new List<(string, string)>();
+        var (inBlock, baseIndent, entryIndent, name, path) = (false, 0, -1, "", "");
+        foreach (var raw in lines)
+        {
+            var line = raw.TrimEnd();
+            var trimmed = line.TrimStart();
+            if (trimmed.Length == 0 || trimmed.StartsWith('#')) continue;
+            var indent = line.Length - trimmed.Length;
+            if (!inBlock)
+            {
+                if (!trimmed.StartsWith("External_Programs:", StringComparison.Ordinal)) continue;
+                (inBlock, baseIndent, entryIndent) = (true, indent, -1);
+                continue;
+            }
+            if (indent <= baseIndent)
+            {
+                Flush();
+                inBlock = false;
+                continue;
+            }
+            if (entryIndent < 0) entryIndent = indent;
+            if (indent <= entryIndent)
+            {
+                Flush();
+                entryIndent = indent;
+                if (trimmed.StartsWith("- ", StringComparison.Ordinal)) ParseField(trimmed[2..]);
+                continue;
+            }
+            ParseField(trimmed);
+        }
+        Flush();
+        return programs;
+
+        void ParseField(string text)
+        {
+            var at = text.IndexOf(':');
+            if (at <= 0) return;
+            var key = text[..at].Trim().ToLowerInvariant();
+            var value = text[(at + 1)..].Trim();
+            if (value.Length >= 2 && value[0] == value[^1] && value[0] is '\'' or '"') value = value[1..^1];
+            if (key == "name") name = value;
+            else if (key == "path") path = value;
+        }
+
+        void Flush()
+        {
+            if (name.Length > 0 || path.Length > 0) programs.Add((name, path));
+            (name, path) = ("", "");
+        }
+    }
 
     void Epic()
     {
+        if (!OperatingSystem.IsWindows()) return;
         // The launcher rewritten in 2026 writes no .item for what it installs, only its entry in Windows' list of apps. The games of the
         // former one keep their .item.
         EachKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", (name, key) =>
@@ -191,14 +487,19 @@ public sealed class Scanner(Catalog catalog, ManagerSettings settings)
     public static bool IsEpicTool(string app, IEnumerable<string> categories) =>
         app.StartsWith("UE_", StringComparison.OrdinalIgnoreCase) || categories.Any(c => c.Split('/')[0].ToLowerInvariant() is "engines" or "plugins");
 
-    void Gog() => EachKey(@"SOFTWARE\GOG.com\Games", (id, key) =>
+    void Gog()
     {
-        if (Value(key, "dependsOn").Length == 0) Add(Value(key, "gameName"), "GOG", Value(key, "path"), id: id);  // dependsOn: a DLC
-    });
+        if (!OperatingSystem.IsWindows()) return;
+        EachKey(@"SOFTWARE\GOG.com\Games", (id, key) =>
+        {
+            if (Value(key, "dependsOn").Length == 0) Add(Value(key, "gameName"), "GOG", Value(key, "path"), id: id);  // dependsOn: a DLC
+        });
+    }
 
     // Not tested against every launcher version: a missing key only means the game has to come from a folder of the user's.
     void RegistryStores()
     {
+        if (!OperatingSystem.IsWindows()) return;
         EachKey(@"SOFTWARE\EA Games", (name, key) => Add(name, "EA", Value(key, "Install Dir")));
         EachKey(@"SOFTWARE\Ubisoft\Launcher\Installs", (id, key) =>
         {
@@ -214,6 +515,7 @@ public sealed class Scanner(Catalog catalog, ManagerSettings settings)
     // The Xbox app marks each drive it installs to with a .GamingRoot file: "RGBX", a count, then the folder in UTF-16.
     void Xbox()
     {
+        if (!OperatingSystem.IsWindows()) return;
         foreach (var drive in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady))
         {
             var marker = Path.Combine(drive.Name, ".GamingRoot");
@@ -263,9 +565,10 @@ public sealed class Scanner(Catalog catalog, ManagerSettings settings)
         }
     }
 
-    static void EachKey(string path, Action<string, RegistryKey> visit, RegistryHive hive = RegistryHive.LocalMachine)
+    static void EachKey(string path, Action<string, RegistryKey> visit, RegistryHive? hive = null)
     {
-        using var hiveKey = RegistryKey.OpenBaseKey(hive, RegistryView.Registry32);
+        if (!OperatingSystem.IsWindows()) return;
+        using var hiveKey = RegistryKey.OpenBaseKey(hive ?? RegistryHive.LocalMachine, RegistryView.Registry32);
         using var root = hiveKey.OpenSubKey(path);
         foreach (var name in root?.GetSubKeyNames() ?? [])
         {
@@ -274,7 +577,11 @@ public sealed class Scanner(Catalog catalog, ManagerSettings settings)
         }
     }
 
-    static string Value(RegistryKey key, string name) => key.GetValue(name) as string ?? "";
+    static string Value(RegistryKey key, string name)
+    {
+        if (!OperatingSystem.IsWindows()) return "";
+        return key.GetValue(name) as string ?? "";
+    }
 
     /// <summary>The values of a key in Steam's "key" "value" files; a key that opens a block has none.</summary>
     public static List<string> VdfValues(string text, string key)
@@ -305,5 +612,21 @@ public sealed class Scanner(Catalog catalog, ManagerSettings settings)
         if (appId.Length == 0 || !Directory.Exists(cache)) return ("", "");
         string First(params string[] names) => names.SelectMany(n => Directory.EnumerateFiles(cache, n, SearchOption.AllDirectories)).FirstOrDefault() ?? "";
         return (First("library_600x900.jpg", "library_capsule.jpg"), First("library_hero.jpg", "library_header.jpg", "header.jpg"));
+    }
+
+    /// <summary>Lutris's own copies of a game's pictures: (cover from coverart, banner from banners), "" when missing.</summary>
+    public static (string Cover, string Hero) LutrisPictures(string lutrisDataDir, string slug)
+    {
+        if (slug.Length == 0) return ("", "");
+        string Find(string folder)
+        {
+            foreach (var extension in (string[])[".jpg", ".png"])
+            {
+                var file = Path.Combine(lutrisDataDir, folder, slug + extension);
+                if (File.Exists(file)) return file;
+            }
+            return "";
+        }
+        return (Find("coverart"), Find("banners"));
     }
 }

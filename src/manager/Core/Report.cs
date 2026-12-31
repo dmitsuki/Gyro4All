@@ -85,7 +85,7 @@ public static partial class Report
 
             **Desktop (please complete the following information):**
 
-             - OS: {(Wine.Running ? $"Linux, Wine {Wine.Version}" : $"Windows {Environment.OSVersion.Version}")}
+             - OS: {(Platform.IsLinux ? System.Runtime.InteropServices.RuntimeInformation.OSDescription : Wine.Running ? $"Linux, Wine {Wine.Version}" : $"Windows {Environment.OSVersion.Version}")}
              - Controller used, and its connection (USB / Bluetooth, Steam Input on or off):
 
             **Additional context:**

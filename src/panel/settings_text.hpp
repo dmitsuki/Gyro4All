@@ -105,6 +105,12 @@ enum class Text : uint16_t {
     SecNotices,
     OnScreenNotices,
     NoticesHelp,
+    SecOverlay,
+    OverlayModeLabel,
+    OverlayModeHelp,
+    OverlayModeLayer,
+    OverlayModeWindow,
+    OverlayModeHook,
     Count
 };
 
@@ -844,6 +850,43 @@ inline constexpr Row kRows[] = {
       "gli avvisi di Gyro4All vanno solo nel log.", "os avisos do Gyro4All vão só para o log.",
       "уведомления Gyro4All попадают только в журнал.",
       "Gyro4All 的通知只写入日志。"}},
+
+    {Text::SecOverlay, {"Overlay", "Superposition", "Overlay", "Superposición", "Overlay", "Sobreposição", "Оверлей", "叠加层"}},
+    {Text::OverlayModeLabel,
+     {"Overlay mode", "Mode de superposition", "Overlay-Modus", "Modo de superposición", "Modalità overlay",
+      "Modo de sobreposição",
+      "Режим оверлея",
+      "叠加层模式"}},
+    {Text::OverlayModeHelp,
+     {"how the settings panel is drawn. Auto picks the Vulkan layer on Linux or graphics hooks on Windows, falling back "
+      "to a standalone overlay window.",
+      "comment le panneau de réglages est affiché. Auto choisit la couche Vulkan sous Linux ou les hooks graphiques "
+      "sous Windows, avec repli vers une fenêtre de superposition autonome.",
+      "wie das Einstellungs-Panel gezeichnet wird. Auto wählt unter Linux den Vulkan-Layer oder unter Windows "
+      "Grafik-Hooks und weicht sonst auf ein eigenes Overlay-Fenster aus.",
+      "cómo se dibuja el panel de ajustes. Auto elige la capa Vulkan en Linux o hooks gráficos en Windows, con "
+      "respaldo en una ventana de superposición independiente.",
+      "come viene disegnato il pannello impostazioni. Auto sceglie il layer Vulkan su Linux o gli hook grafici su "
+      "Windows, ripiegando su una finestra overlay indipendente.",
+      "como o painel de configurações é desenhado. Auto escolhe a camada Vulkan no Linux ou hooks gráficos no Windows, "
+      "recorrendo a uma janela de sobreposição independente.",
+      "способ отрисовки панели настроек. Авто выбирает слой Vulkan в Linux или графические хуки в Windows, с "
+      "переходом на отдельное окно оверлея.",
+      "设置面板的绘制方式。自动模式下，Linux 使用 Vulkan 层，Windows 使用图形钩子，并在必要时回退到独立叠加层窗口。"}},
+    {Text::OverlayModeLayer,
+     {"Vulkan layer (Linux)", "Couche Vulkan (Linux)", "Vulkan-Layer (Linux)", "Capa Vulkan (Linux)",
+      "Layer Vulkan (Linux)", "Camada Vulkan (Linux)",
+      "Слой Vulkan (Linux)",
+      "Vulkan 层（Linux）"}},
+    {Text::OverlayModeWindow,
+     {"Overlay window", "Fenêtre de superposition", "Overlay-Fenster", "Ventana de superposición",
+      "Finestra overlay", "Janela de sobreposição",
+      "Окно оверлея",
+      "独立叠加层窗口"}},
+    {Text::OverlayModeHook,
+     {"Graphics hooks", "Hooks graphiques", "Grafik-Hooks", "Hooks gráficos", "Hook grafici", "Hooks gráficos",
+      "Графические хуки",
+      "图形钩子"}},
 };
 
 // Every Text has its row, in enum order, and no language is left empty.

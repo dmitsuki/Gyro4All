@@ -18,7 +18,7 @@ if (G4A_SHADER_SRC MATCHES "\\)g4a~")
 endif()
 file(WRITE "${G4A_SHADER_H}" "inline constexpr char kG4aDx12CompositeShader[] = R\"g4a~(${G4A_SHADER_SRC})g4a~\";\n")
 add_library(gyro4all_panel SHARED panel_main.cpp panel_dx11.cpp panel_dx10.cpp panel_dx9.cpp panel_dx12.cpp
-            panel_vk.cpp panel_gl.cpp settings_ui.cpp "${G4A_SHADER_H}" gyro4all.def
+            panel_vk.cpp panel_gl.cpp panel_shm.cpp panel_window.cpp settings_ui.cpp "${G4A_SHADER_H}" gyro4all.def
             "${IMGUI_DIR}/backends/imgui_impl_win32.cpp" "${IMGUI_DIR}/backends/imgui_impl_dx11.cpp"
             "${IMGUI_DIR}/backends/imgui_impl_dx10.cpp" "${IMGUI_DIR}/backends/imgui_impl_dx9.cpp"
             "${IMGUI_DIR}/backends/imgui_impl_dx12.cpp"
@@ -26,7 +26,8 @@ add_library(gyro4all_panel SHARED panel_main.cpp panel_dx11.cpp panel_dx10.cpp p
 set_target_properties(gyro4all_panel PROPERTIES OUTPUT_NAME gyro4all MSVC_RUNTIME_LIBRARY "MultiThreadedDLL")
 # Backends include "imgui.h": GyroLib's copy (the one its library was built from), found through GyroLib::gyro_lib_imgui.
 # imgui_internal.h (same tag, for locating GyroLib's panel window) comes from our copy of that tag.
-target_include_directories(gyro4all_panel PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${IMGUI_DIR}" "${IMGUI_DIR}/backends"
+target_include_directories(gyro4all_panel PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../core"
+                           "${IMGUI_DIR}" "${IMGUI_DIR}/backends"
                            "${CMAKE_CURRENT_BINARY_DIR}")
 # Vulkan's headers (third_party/Vulkan-Headers-<version>) for ImGui's Vulkan backend, whose functions come from the game's
 # own vkGetInstanceProcAddr (IMGUI_IMPL_VULKAN_NO_PROTOTYPES: no import of vulkan-1.dll).
